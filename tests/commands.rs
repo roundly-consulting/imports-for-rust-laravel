@@ -159,3 +159,29 @@ async fn the_doctor_reports_an_inline_queue(app: Application) {
         .assert_successful()
         .assert_error_output_contains("switched off: everything runs inline");
 }
+
+// The two lines `imports:install` prints, exactly as a host pastes them: they must compile.
+fn create_scheduled() -> Application {
+    common::configure()
+        .with_schedule(|schedule, _| {
+            schedule
+                .command("imports:sweep")
+                .every_five_minutes()
+                .without_overlapping()
+                .on_one_runner();
+            schedule.command("imports:prune").daily().on_one_runner();
+        })
+        .create()
+}
+
+#[laravel::test(app = create_scheduled)]
+async fn install_prints_a_schedule_that_compiles(app: Application) {
+    app.command("imports:install")
+        .await
+        .assert_successful()
+        .assert_output_contains("with_schedule(|schedule, _| {")
+        .assert_output_contains(
+            "schedule.command(\"imports:sweep\").every_five_minutes().without_overlapping().on_one_runner();",
+        )
+        .assert_output_contains("schedule.command(\"imports:prune\").daily().on_one_runner();");
+}

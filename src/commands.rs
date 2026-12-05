@@ -78,9 +78,12 @@ pub async fn install(console: &mut Console) -> laravel::Result<()> {
     console.info("Saved column mappings live in options-for-rust-laravel: register OptionsServiceProvider.");
     console.info("Next steps:");
     console.line("  laravel migrate   # the imports tables, the options table and the job batch tables");
-    console.line("  // routes/console.rs");
-    console.line("  schedule.command(\"imports:sweep\").every_five_minutes().without_overlapping().on_one_server();");
-    console.line("  schedule.command(\"imports:prune\").daily().on_one_server();");
+    console.line("  // your Application::configure()");
+    console.line("  .with_schedule(|schedule, _| {");
+    console
+        .line("      schedule.command(\"imports:sweep\").every_five_minutes().without_overlapping().on_one_runner();");
+    console.line("      schedule.command(\"imports:prune\").daily().on_one_runner();");
+    console.line("  })");
     Ok(())
 }
 
