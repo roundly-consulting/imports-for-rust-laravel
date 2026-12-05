@@ -58,7 +58,8 @@ impl CsvReader {
         let mut start = if head.starts_with(b"\xEF\xBB\xBF") { 3 } else { 0 };
         let mut hint = None;
         let rest = &head[start..];
-        if rest.len() >= 6 && rest.starts_with(b"sep=") {
+        // PHP's `/^sep=(.)(\r\n|\n|\r)/`: `.` is any byte but `\n`.
+        if rest.len() >= 6 && rest.starts_with(b"sep=") && rest[4] != b'\n' {
             let line_end = match &rest[5..] {
                 [b'\r', b'\n', ..] => Some(2),
                 [b'\n' | b'\r', ..] => Some(1),
@@ -455,6 +456,21 @@ mod tests {
         assert_eq!(neutralise(&CsvValue::from("-x")), "'-x");
         assert_eq!(neutralise(&CsvValue::from("1e5")), "1e5");
         assert_eq!(neutralise(&CsvValue::Float(-0.0)), "-0");
+    }
+
+    #[test]
+    fn a_line_break_is_never_a_sep_hint() {
+        // PHP's `/^sep=(.)…/` has no `s` flag: `.` never matches `\n`.
+        let open = |bytes: &[u8]| {
+            let path = crate::goldens::temp("csv");
+            std::fs::write(&path, bytes).unwrap_or_else(|_| panic!("write"));
+            let reader = CsvReader::open(&path, None, 100, true).unwrap_or_else(|_| panic!("open"));
+            let _ = std::fs::remove_file(path);
+            (reader.hint(), reader.data_start)
+        };
+        assert_eq!(open(b"sep=\n\nName\n"), (None, 0));
+        assert_eq!(open(b"sep=;\nName\n"), (Some(b';'), 6));
+        assert_eq!(open(b"sep=\r\nName\n"), (Some(b'\r'), 6));
     }
 
     #[test]
