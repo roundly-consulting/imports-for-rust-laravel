@@ -720,7 +720,8 @@ fn fixed(value: f64) -> String {
     trimmed.to_owned()
 }
 
-/// Strips the control characters XML 1.0 can't carry; refuses more than 32,767 characters.
+/// Strips the characters XML 1.0 can't carry (C0 controls, U+FFFE, U+FFFF); refuses more than
+/// 32,767 characters.
 pub(crate) fn clean(value: &str) -> io::Result<String> {
     if value.chars().count() > 32_767 {
         return Err(io::Error::new(
@@ -730,6 +731,11 @@ pub(crate) fn clean(value: &str) -> io::Result<String> {
     }
     Ok(value
         .chars()
-        .filter(|character| !matches!(*character, '\u{0}'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}'))
+        .filter(|character| {
+            !matches!(
+                *character,
+                '\u{0}'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}'
+            )
+        })
         .collect())
 }

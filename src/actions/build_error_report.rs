@@ -155,6 +155,14 @@ fn php_filename(name: &str) -> String {
     }
 }
 
+/// A cell cut to Excel's 32,767 characters (an error list can run longer).
+fn excel_cell(text: String) -> String {
+    match text.char_indices().nth(32_767) {
+        Some((at, _)) => text[..at].to_owned(),
+        None => text,
+    }
+}
+
 fn write(
     path: &PathBuf,
     directory: &Path,
@@ -180,7 +188,7 @@ fn write(
             let mut writer = XlsxWriter::new(path, directory);
             let cells = rows.into_iter().map(|row| {
                 row.into_iter()
-                    .map(|cell| cell.map_or(CellValue::Empty, CellValue::Text))
+                    .map(|cell| cell.map_or(CellValue::Empty, |text| CellValue::Text(excel_cell(text))))
                     .collect::<Vec<_>>()
             });
             writer.add_sheet(
@@ -196,4 +204,39 @@ fn write(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::reading::SpreadsheetFile;
+
+    #[test]
+    fn xlsx_report_cells_fit_excel() {
+        let directory = temp::directory().unwrap_or_else(|_| panic!("dir"));
+        let path = directory.join("errors.xlsx");
+        let rows = vec![
+            vec![Some("Row".to_owned()), Some("Errors".to_owned())],
+            vec![Some("2".to_owned()), Some("x".repeat(40_000))],
+            vec![Some("3".to_owned()), Some("a\u{FFFE}b\u{FFFF}".to_owned())],
+        ];
+        write(&path, &directory, TemplateFormat::Xlsx, b',', false, "Errors", rows)
+            .unwrap_or_else(|error| panic!("{error}"));
+        let mut file =
+            SpreadsheetFile::open(&path, crate::goldens::options(5)).unwrap_or_else(|error| panic!("{error}"));
+        let _ = file.headers();
+        let mut read = file.rows().unwrap_or_else(|error| panic!("{error}"));
+        let mut cells = Vec::new();
+        while let Ok(Some((_, row))) = read.next_row() {
+            cells.push(
+                row.get(1)
+                    .cloned()
+                    .flatten()
+                    .map_or_else(String::new, |cell| cell.display()),
+            );
+        }
+        assert_eq!(cells.first().map(|cell| cell.chars().count()), Some(32_767));
+        assert_eq!(cells.get(1).map(String::as_str), Some("ab"));
+        let _ = std::fs::remove_dir_all(directory);
+    }
 }
