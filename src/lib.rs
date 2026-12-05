@@ -1,39 +1,26 @@
-//! Package Template for Laravel Rust.
-//!
-//! The public API comes in three layers that run the same code:
-//!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
-//! - [`actions`]: the use cases themselves.
-//!
-//! Register [`PackageTemplateServiceProvider`] in your application:
-//!
-//! ```ignore
-//! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
-//! });
-//! ```
+//! Imports for Laravel Rust.
 
-use laravel::container::Inject;
-
-pub mod actions;
 mod config;
-mod contract;
-mod fake;
-mod manager;
-mod provider;
+mod csv;
+mod definition;
+mod enums;
+mod error;
+mod reading;
+mod support;
+mod values;
+mod xlsx;
+mod xml;
+mod zip;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
+pub use config::ImportsConfig;
+pub use definition::Limits;
+pub use enums::*;
+pub use error::{FileRejection, ImportsError, SavedMappingProblem, StateProblem};
+pub use reading::{Cell, ReadOptions, Rows, SheetInfo, SheetSelector, SpreadsheetFile};
+pub use xlsx::{CellReference, CellValue, ColumnFormat, InputMessage, SerialDate, SheetLayout, XlsxWriter};
 
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
+/// The translation namespace.
+pub const NAMESPACE: &str = "imports";
 
-/// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
-}
+#[cfg(test)]
+mod goldens;

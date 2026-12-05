@@ -1,0 +1,140 @@
+{
+    "session_status": {
+        "uploaded": "Nahraný",
+        "needs_mapping": "Čaká na mapovanie",
+        "mapped": "Namapovaný",
+        "validating": "Overuje sa",
+        "previewed": "Pripravený na kontrolu",
+        "preview_failed": "Náhľad zlyhal",
+        "committing": "Importuje sa",
+        "completed": "Dokončený",
+        "failed": "Zlyhal",
+        "cancelled": "Zrušený",
+        "rolling_back": "Vracia sa",
+        "rolled_back": "Vrátený",
+        "rollback_failed": "Vrátenie zlyhalo",
+        "discarded": "Zahodený",
+        "expired": "Vypršal"
+    },
+    "batch_status": {
+        "pending": "Čaká",
+        "running": "Prebieha",
+        "completed": "Dokončený",
+        "failed": "Zlyhal",
+        "cancelled": "Zrušený"
+    },
+    "row_status": {
+        "valid": "Platný",
+        "invalid": "Neplatný",
+        "duplicate_in_file": "Duplicitný v súbore",
+        "matched": "Zodpovedá existujúcemu záznamu",
+        "failed": "Zlyhal"
+    },
+    "row_outcome": {
+        "create": "Vytvoriť",
+        "update": "Aktualizovať",
+        "skip": "Preskočiť"
+    },
+    "record_action": {
+        "created": "Vytvorený",
+        "linked": "Prepojený",
+        "updated": "Aktualizovaný"
+    },
+    "duplicate_mode": {
+        "skip": "Preskočiť existujúce záznamy",
+        "update": "Aktualizovať existujúce záznamy",
+        "create_new": "Vytvoriť nové záznamy"
+    },
+    "import_operation": {
+        "view": "Zobraziť",
+        "upload": "Nahrať",
+        "commit": "Importovať",
+        "rollback": "Vrátiť"
+    },
+    "field_type": {
+        "text": "Text",
+        "integer": "Celé číslo",
+        "decimal": "Číslo",
+        "boolean": "Áno / Nie",
+        "date": "Dátum",
+        "datetime": "Dátum a čas",
+        "email": "E-mail",
+        "choice": "Výber",
+        "reference": "Odkaz"
+    },
+    "source_format": {
+        "csv": "CSV",
+        "xlsx": "Excel (XLSX)"
+    },
+    "template_format": {
+        "csv": "CSV",
+        "xlsx": "Excel (XLSX)"
+    },
+    "cell_type": {
+        "text": "Text",
+        "number": "Číslo",
+        "boolean": "Logická hodnota",
+        "date": "Dátum",
+        "error": "Chyba"
+    },
+    "mapping_source": {
+        "saved": "Uložené mapovanie",
+        "name": "Názov poľa",
+        "label": "Označenie",
+        "alias": "Alias",
+        "fuzzy": "Podobný názov",
+        "manual": "Ručne",
+        "suggested": "Navrhnuté"
+    },
+    "rejection_reason": {
+        "empty": "Prázdny súbor",
+        "too_large": "Príliš veľký súbor",
+        "macro_enabled": "Zošit s makrami",
+        "open_document": "Tabuľka OpenDocument",
+        "xlsb": "Binárny zošit",
+        "unsupported_format": "Nepodporovaný formát",
+        "legacy_or_encrypted": "Starý alebo zaheslovaný zošit",
+        "utf16": "UTF-16",
+        "utf32": "UTF-32",
+        "binary": "Binárny súbor",
+        "not_utf8": "Nie je UTF-8",
+        "no_header": "Chýba hlavička",
+        "too_many_columns": "Priveľa stĺpcov",
+        "too_many_rows": "Priveľa riadkov",
+        "malformed_spreadsheet": "Poškodená tabuľka",
+        "data_after_blank_rows": "Údaje za prázdnymi riadkami",
+        "format_not_accepted": "Neprijatý formát",
+        "too_many_files": "Priveľa súborov",
+        "archive_too_large": "Príliš veľký archív",
+        "zip_too_large": "Archív sa rozbalí na priveľa dát",
+        "zip_ratio": "Podozrivá kompresia",
+        "zip_unsafe_path": "Nebezpečný názov súboru",
+        "zip_symlink": "Symbolický odkaz",
+        "zip_encrypted": "Zašifrovaný súbor",
+        "zip_inconsistent": "Poškodený archív",
+        "zip_entry_too_large": "Príliš veľký súbor v archíve",
+        "unreadable": "Nečitateľný súbor"
+    },
+    "rollback_outcome": {
+        "deleted": "Odstránený",
+        "handled": "Spracovaný",
+        "kept": "Ponechaný",
+        "kept_changed": "Ponechaný (zmenený po importe)",
+        "missing": "Chýba",
+        "failed": "Zlyhal"
+    },
+    "import_kind": {
+        "rows": "Riadky",
+        "files": "Súbory"
+    },
+    "delimiter_source": {
+        "sniffed": "Zistený",
+        "hint": "Zo súboru",
+        "override": "Zvolený"
+    },
+    "rollback_status": {
+        "rolling_back": "Vracia sa",
+        "rolled_back": "Vrátený",
+        "rollback_failed": "Vrátenie zlyhalo"
+    }
+}

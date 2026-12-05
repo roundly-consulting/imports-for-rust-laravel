@@ -1,0 +1,1013 @@
+{
+    "writes": {
+        "plain": {
+            "delimiter": ",",
+            "bom": true,
+            "base64": "77u/TmFtZSxOb3RlDQpBZGEseA0K"
+        },
+        "quoting": {
+            "delimiter": ",",
+            "bom": false,
+            "base64": "ImEsYiIsInNheSAiImhpIiIiLCJtdWx0aQpsaW5lIiwiY3INcmV0dXJuIiwidGFiCWluIiwic3BhY2UgaW4iLCIgbGVhZCIsInRyYWlsICIsLCxUUlVFLEZBTFNFLDMsMi41LC0wDQo="
+        },
+        "semicolon": {
+            "delimiter": ";",
+            "bom": true,
+            "base64": "77u/ImE7YiI7YSxiOzEsNTstNTstNSwyNTsxLjAwMCw1DQo="
+        },
+        "formulas": {
+            "delimiter": ",",
+            "bom": false,
+            "base64": "Jz1TVU0oQTEpLCcrMSwtMSwnQHgsIicJeCIsIicNeCIsJy0sJz0sJ3F1b3RlZCwtMS41LCItMSw1IiwxZTUsJy0xZTUsMS4yLjMsJy0tMQ0K"
+        },
+        "unicode": {
+            "delimiter": ";",
+            "bom": true,
+            "base64": "77u/IsW9bHTDvSBrw7TFiCI75pel5pys6KqeO/CfmIANCg=="
+        }
+    },
+    "neutralised": [
+        [
+            "",
+            ""
+        ],
+        [
+            "0",
+            "0"
+        ],
+        [
+            "-5",
+            "-5"
+        ],
+        [
+            "1,5",
+            "1,5"
+        ],
+        [
+            "-1.25",
+            "-1.25"
+        ],
+        [
+            "=1",
+            "'=1"
+        ],
+        [
+            "+1",
+            "'+1"
+        ],
+        [
+            "-x",
+            "'-x"
+        ],
+        [
+            "@a",
+            "'@a"
+        ],
+        [
+            "\tz",
+            "'\tz"
+        ],
+        [
+            "\rz",
+            "'\rz"
+        ],
+        [
+            "plain",
+            "plain"
+        ],
+        [
+            "'=x",
+            "'=x"
+        ],
+        [
+            "1e5",
+            "1e5"
+        ],
+        [
+            " =x",
+            " =x"
+        ]
+    ],
+    "reads": {
+        "simple": {
+            "base64": "bmFtZSxhZ2UKQWRhLDM2CkFsYW4sNDEK",
+            "read": {
+                "headers": [
+                    "name",
+                    "age"
+                ],
+                "display_headers": [
+                    "name",
+                    "age"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "Ada"
+                            ],
+                            [
+                                "text",
+                                "36"
+                            ]
+                        ]
+                    ],
+                    [
+                        3,
+                        [
+                            [
+                                "text",
+                                "Alan"
+                            ],
+                            [
+                                "text",
+                                "41"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "crlf": {
+            "base64": "bmFtZSxhZ2UNCkFkYSwzNg0K",
+            "read": {
+                "headers": [
+                    "name",
+                    "age"
+                ],
+                "display_headers": [
+                    "name",
+                    "age"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "Ada"
+                            ],
+                            [
+                                "text",
+                                "36"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "cr_only": {
+            "base64": "bmFtZTthZ2UNQWRhOzM2DUFsYW47NDE=",
+            "read": {
+                "headers": [
+                    "name",
+                    "age"
+                ],
+                "display_headers": [
+                    "name",
+                    "age"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "Ada"
+                            ],
+                            [
+                                "text",
+                                "36"
+                            ]
+                        ]
+                    ],
+                    [
+                        3,
+                        [
+                            [
+                                "text",
+                                "Alan"
+                            ],
+                            [
+                                "text",
+                                "41"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ";",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "bom": {
+            "base64": "77u/bmFtZSxhZ2UKQWRhLDM2Cg==",
+            "read": {
+                "headers": [
+                    "name",
+                    "age"
+                ],
+                "display_headers": [
+                    "name",
+                    "age"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "Ada"
+                            ],
+                            [
+                                "text",
+                                "36"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8-bom",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "sep_hint": {
+            "base64": "c2VwPTsKbmFtZTthZ2UKQWRhOzM2Cg==",
+            "read": {
+                "headers": [
+                    "name",
+                    "age"
+                ],
+                "display_headers": [
+                    "name",
+                    "age"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "Ada"
+                            ],
+                            [
+                                "text",
+                                "36"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ";",
+                    "delimiter_source": "hint",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "bom_sep_hint": {
+            "base64": "77u/c2VwPXwNCm5hbWV8YWdlDQpBZGF8MzYNCg==",
+            "read": {
+                "headers": [
+                    "name",
+                    "age"
+                ],
+                "display_headers": [
+                    "name",
+                    "age"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "Ada"
+                            ],
+                            [
+                                "text",
+                                "36"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": "|",
+                    "delimiter_source": "hint",
+                    "encoding": "utf-8-bom",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "quoted": {
+            "base64": "YSxiLGMKIngsIHkiLCJzYXkgIiJoaSIiIiwibXVsdGkKbGluZSIK",
+            "read": {
+                "headers": [
+                    "a",
+                    "b",
+                    "c"
+                ],
+                "display_headers": [
+                    "a",
+                    "b",
+                    "c"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "x, y"
+                            ],
+                            [
+                                "text",
+                                "say \"hi\""
+                            ],
+                            [
+                                "text",
+                                "multi\nline"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "after_quote": {
+            "base64": "YSxiCiJ4InRhaWwsInkiIG1vcmUK",
+            "read": {
+                "headers": [
+                    "a",
+                    "b"
+                ],
+                "display_headers": [
+                    "a",
+                    "b"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "xtail"
+                            ],
+                            [
+                                "text",
+                                "y more"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "space_before_quote": {
+            "base64": "YSxiCiAgIngiLHkK",
+            "read": {
+                "headers": [
+                    "a",
+                    "b"
+                ],
+                "display_headers": [
+                    "a",
+                    "b"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "x"
+                            ],
+                            [
+                                "text",
+                                "y"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "blank_lines": {
+            "base64": "YSxiCgoxLDIKLAoKMyw0Cg==",
+            "read": {
+                "headers": [
+                    "a",
+                    "b"
+                ],
+                "display_headers": [
+                    "a",
+                    "b"
+                ],
+                "rows": [
+                    [
+                        3,
+                        [
+                            [
+                                "text",
+                                "1"
+                            ],
+                            [
+                                "text",
+                                "2"
+                            ]
+                        ]
+                    ],
+                    [
+                        6,
+                        [
+                            [
+                                "text",
+                                "3"
+                            ],
+                            [
+                                "text",
+                                "4"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "unterminated": {
+            "base64": "YSxiCiJvcGVuLDEKMiwzCg==",
+            "read": {
+                "headers": [
+                    "a",
+                    "b"
+                ],
+                "display_headers": [
+                    "a",
+                    "b"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "open,1\n2,3\n"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "formula_prefix": {
+            "base64": "YSxiLGMsZCxlCic9U1VNKEExKSwnKzEsJy0xLCdAeCwncGxhaW4KJwl4LCcNeCwnLCcnJyx4Cg==",
+            "read": {
+                "headers": [
+                    "a",
+                    "b",
+                    "c",
+                    "d",
+                    "e"
+                ],
+                "display_headers": [
+                    "a",
+                    "b",
+                    "c",
+                    "d",
+                    "e"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "=SUM(A1)"
+                            ],
+                            [
+                                "text",
+                                "+1"
+                            ],
+                            [
+                                "text",
+                                "-1"
+                            ],
+                            [
+                                "text",
+                                "@x"
+                            ],
+                            [
+                                "text",
+                                "'plain"
+                            ]
+                        ]
+                    ],
+                    [
+                        3,
+                        [
+                            [
+                                "text",
+                                "\tx"
+                            ],
+                            [
+                                "text",
+                                "\rx"
+                            ],
+                            [
+                                "text",
+                                "'"
+                            ],
+                            [
+                                "text",
+                                "'''"
+                            ],
+                            [
+                                "text",
+                                "x"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "semicolon": {
+            "base64": "bmFtZTthZ2U7Y2l0eQpBZGE7MzY7TG9uZG9uCkFsYW47NDE7V2lsbXNsb3cK",
+            "read": {
+                "headers": [
+                    "name",
+                    "age",
+                    "city"
+                ],
+                "display_headers": [
+                    "name",
+                    "age",
+                    "city"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "Ada"
+                            ],
+                            [
+                                "text",
+                                "36"
+                            ],
+                            [
+                                "text",
+                                "London"
+                            ]
+                        ]
+                    ],
+                    [
+                        3,
+                        [
+                            [
+                                "text",
+                                "Alan"
+                            ],
+                            [
+                                "text",
+                                "41"
+                            ],
+                            [
+                                "text",
+                                "Wilmslow"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ";",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "single_column": {
+            "base64": "bmFtZQpBZGEKQWxhbgo=",
+            "read": {
+                "headers": [
+                    "name"
+                ],
+                "display_headers": [
+                    "name"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "Ada"
+                            ]
+                        ]
+                    ],
+                    [
+                        3,
+                        [
+                            [
+                                "text",
+                                "Alan"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "ties": {
+            "base64": "YSxiO2MKMSwyOzMK",
+            "read": {
+                "headers": [
+                    "a",
+                    "b;c"
+                ],
+                "display_headers": [
+                    "a",
+                    "b;c"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "1"
+                            ],
+                            [
+                                "text",
+                                "2;3"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "trailing_empty": {
+            "base64": "YSxiLCwsCjEsLCwsCg==",
+            "read": {
+                "headers": [
+                    "a",
+                    "b"
+                ],
+                "display_headers": [
+                    "a",
+                    "b"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "1"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "no_newline": {
+            "base64": "YSxiCjEsMg==",
+            "read": {
+                "headers": [
+                    "a",
+                    "b"
+                ],
+                "display_headers": [
+                    "a",
+                    "b"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "1"
+                            ],
+                            [
+                                "text",
+                                "2"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "crlf_in_quotes": {
+            "base64": "YSxiDQoieA0KeSIseg0K",
+            "read": {
+                "headers": [
+                    "a",
+                    "b"
+                ],
+                "display_headers": [
+                    "a",
+                    "b"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "x\r\ny"
+                            ],
+                            [
+                                "text",
+                                "z"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "utf16": {
+            "base64": "//5hACwAYgA=",
+            "read": {
+                "rejected": "utf16"
+            }
+        },
+        "invalid_utf8": {
+            "base64": "YSxiCnjDKCx5Cg==",
+            "read": {
+                "rejected": "not_utf8"
+            }
+        },
+        "cp1250": {
+            "base64": "bWVubyxtZXN0bwpK4W4sS2+aaWNlCg==",
+            "read": {
+                "rejected": "not_utf8"
+            }
+        },
+        "nul": {
+            "base64": "YSxiCjEAMiwzCg==",
+            "read": {
+                "rejected": "binary"
+            }
+        },
+        "empty": {
+            "base64": "",
+            "read": {
+                "rejected": "empty"
+            }
+        },
+        "header_only": {
+            "base64": "YSxiCg==",
+            "read": {
+                "headers": [
+                    "a",
+                    "b"
+                ],
+                "display_headers": [
+                    "a",
+                    "b"
+                ],
+                "rows": [],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "blank_header": {
+            "base64": "CgphLGIKMSwyCg==",
+            "read": {
+                "rejected": "no_header"
+            }
+        },
+        "empty_header_cells": {
+            "base64": "LGEsLGIKMSwyLDMsNAo=",
+            "read": {
+                "headers": [
+                    null,
+                    "a",
+                    null,
+                    "b"
+                ],
+                "display_headers": [
+                    "Column A",
+                    "a",
+                    "Column C",
+                    "b"
+                ],
+                "rows": [
+                    [
+                        2,
+                        [
+                            [
+                                "text",
+                                "1"
+                            ],
+                            [
+                                "text",
+                                "2"
+                            ],
+                            [
+                                "text",
+                                "3"
+                            ],
+                            [
+                                "text",
+                                "4"
+                            ]
+                        ]
+                    ]
+                ],
+                "meta": {
+                    "format": "csv",
+                    "delimiter": ",",
+                    "delimiter_source": "sniffed",
+                    "encoding": "utf-8",
+                    "date1904": false,
+                    "sheet": null,
+                    "sheets": []
+                }
+            }
+        },
+        "too_many_columns": {
+            "base64": "YSxiLGMKMSwyLDMsNAo=",
+            "read": {
+                "rejected": "too_many_columns"
+            }
+        }
+    },
+    "sniffs": [
+        [
+            "a,b,c\n1,2,3\n",
+            ","
+        ],
+        [
+            "a;b;c\n1;2;3\n",
+            ";"
+        ],
+        [
+            "a;b,c\n1;2,3\n4;5,6\n",
+            ","
+        ],
+        [
+            "name\nAda\n",
+            ","
+        ],
+        [
+            "a,b\n1;2;3\n4;5;6\n",
+            ";"
+        ],
+        [
+            "\"x;y\",z\n\"1;2\",3\n",
+            ","
+        ],
+        [
+            "a;b\n1,5;2\n3,5;4\n",
+            ";"
+        ],
+        [
+            "",
+            ","
+        ]
+    ]
+}

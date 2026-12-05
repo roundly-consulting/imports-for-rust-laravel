@@ -1,0 +1,140 @@
+{
+    "session_status": {
+        "uploaded": "Uploaded",
+        "needs_mapping": "Needs mapping",
+        "mapped": "Mapped",
+        "validating": "Validating",
+        "previewed": "Ready to review",
+        "preview_failed": "Preview failed",
+        "committing": "Importing",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "rolling_back": "Undoing",
+        "rolled_back": "Undone",
+        "rollback_failed": "Undo failed",
+        "discarded": "Discarded",
+        "expired": "Expired"
+    },
+    "batch_status": {
+        "pending": "Pending",
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+    },
+    "row_status": {
+        "valid": "Valid",
+        "invalid": "Invalid",
+        "duplicate_in_file": "Duplicate in the file",
+        "matched": "Matches an existing record",
+        "failed": "Failed"
+    },
+    "row_outcome": {
+        "create": "Create",
+        "update": "Update",
+        "skip": "Skip"
+    },
+    "record_action": {
+        "created": "Created",
+        "linked": "Linked",
+        "updated": "Updated"
+    },
+    "duplicate_mode": {
+        "skip": "Skip existing records",
+        "update": "Update existing records",
+        "create_new": "Create new records"
+    },
+    "import_operation": {
+        "view": "View",
+        "upload": "Upload",
+        "commit": "Import",
+        "rollback": "Undo"
+    },
+    "field_type": {
+        "text": "Text",
+        "integer": "Whole number",
+        "decimal": "Number",
+        "boolean": "Yes / No",
+        "date": "Date",
+        "datetime": "Date and time",
+        "email": "Email",
+        "choice": "Choice",
+        "reference": "Reference"
+    },
+    "source_format": {
+        "csv": "CSV",
+        "xlsx": "Excel (XLSX)"
+    },
+    "template_format": {
+        "csv": "CSV",
+        "xlsx": "Excel (XLSX)"
+    },
+    "cell_type": {
+        "text": "Text",
+        "number": "Number",
+        "boolean": "Boolean",
+        "date": "Date",
+        "error": "Error"
+    },
+    "mapping_source": {
+        "saved": "Saved mapping",
+        "name": "Field name",
+        "label": "Label",
+        "alias": "Alias",
+        "fuzzy": "Similar name",
+        "manual": "Manual",
+        "suggested": "Suggested"
+    },
+    "rejection_reason": {
+        "empty": "Empty",
+        "too_large": "Too large",
+        "macro_enabled": "Macro enabled",
+        "open_document": "Open document",
+        "xlsb": "XLSB",
+        "unsupported_format": "Unsupported format",
+        "legacy_or_encrypted": "Legacy or encrypted",
+        "utf16": "UTF16",
+        "utf32": "UTF32",
+        "binary": "Binary",
+        "not_utf8": "Not utf8",
+        "no_header": "No header",
+        "too_many_columns": "Too many columns",
+        "too_many_rows": "Too many rows",
+        "malformed_spreadsheet": "Malformed spreadsheet",
+        "data_after_blank_rows": "Data after empty rows",
+        "format_not_accepted": "Format not accepted",
+        "too_many_files": "Too many files",
+        "archive_too_large": "Archive too large",
+        "zip_too_large": "ZIP too large",
+        "zip_ratio": "ZIP ratio",
+        "zip_unsafe_path": "ZIP unsafe path",
+        "zip_symlink": "ZIP symlink",
+        "zip_encrypted": "ZIP encrypted",
+        "zip_inconsistent": "ZIP inconsistent",
+        "zip_entry_too_large": "ZIP entry too large",
+        "unreadable": "Unreadable"
+    },
+    "rollback_outcome": {
+        "deleted": "Deleted",
+        "handled": "Handled",
+        "kept": "Kept",
+        "kept_changed": "Kept (changed after the import)",
+        "missing": "Missing",
+        "failed": "Failed"
+    },
+    "import_kind": {
+        "rows": "Rows",
+        "files": "Files"
+    },
+    "delimiter_source": {
+        "sniffed": "Detected",
+        "hint": "From the file",
+        "override": "Chosen"
+    },
+    "rollback_status": {
+        "rolling_back": "Undoing",
+        "rolled_back": "Undone",
+        "rollback_failed": "Undo failed"
+    }
+}
