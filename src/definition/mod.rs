@@ -19,3 +19,5 @@ pub use ownership::{OwnerCondition, Ownership};
 pub use rules::{CustomCheck, Rule};
 pub use target::{ImportTarget, Record};
 pub use value::{FieldValue, Label};
+#[cfg(test)]
+mod tests;

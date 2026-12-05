@@ -620,6 +620,8 @@ fn english(key: &str, kind: &str) -> &'static str {
 mod tests {
     use super::*;
 
+    // Cases build the value inline, so taking it by value keeps them short.
+    #[allow(clippy::needless_pass_by_value)]
     fn run(rules: &[&str], value: Option<FieldValue>) -> Option<(String, String)> {
         let rules: Vec<Rule> = rules.iter().map(|rule| Rule::parse(rule)).collect();
         check(&rules, value.as_ref(), "Name", "en")
@@ -678,5 +680,229 @@ mod tests {
             Some(("closurevalidationrule".into(), "No x.".into()))
         );
         assert_eq!(check(&rules, Some(&"y".into()), "A", "en"), None);
+    }
+
+    // One table of cases per rule reads better than a hundred tiny tests.
+    #[allow(clippy::too_many_lines)]
+    #[test]
+    fn every_rule_passes_and_fails_like_laravel() {
+        let text = |value: &str| Some(FieldValue::from(value));
+        let cases: Vec<(&[&str], Option<FieldValue>, Option<&str>)> = vec![
+            (&["required"], text("  "), Some("The Name field is required.")),
+            (
+                &["string"],
+                Some(FieldValue::Int(1)),
+                Some("The Name field must be a string."),
+            ),
+            (&["string"], None, Some("The Name field must be a string.")),
+            (&["email"], text("a@b"), None),
+            (&["email"], text("\"quoted\"@[127.0.0.1]"), None),
+            (
+                &["email"],
+                text("a..b@c.d"),
+                Some("The Name field must be a valid email address."),
+            ),
+            (
+                &["email"],
+                text("a@-c.d"),
+                Some("The Name field must be a valid email address."),
+            ),
+            (&["numeric"], text("1e3"), None),
+            (
+                &["numeric"],
+                Some(FieldValue::Bool(true)),
+                Some("The Name field must be a number."),
+            ),
+            (&["integer"], Some(FieldValue::Float(2.0)), None),
+            (&["integer"], text("007"), Some("The Name field must be an integer.")),
+            (
+                &["integer"],
+                Some(FieldValue::Bool(true)),
+                Some("The Name field must be an integer."),
+            ),
+            (&["boolean"], Some(FieldValue::Int(1)), None),
+            (&["boolean"], text("0"), None),
+            (&["boolean"], text("yes"), Some("The Name field must be true or false.")),
+            (&["date"], text("2026-01-15"), None),
+            (&["date"], text("2026-01-15 10:00:00"), None),
+            (
+                &["date"],
+                text("15.01.2026"),
+                Some("The Name field must be a valid date."),
+            ),
+            (
+                &["date"],
+                Some(FieldValue::Int(1)),
+                Some("The Name field must be a valid date."),
+            ),
+            (
+                &["min:3"],
+                text("ab"),
+                Some("The Name field must be at least 3 characters."),
+            ),
+            (
+                &["numeric", "min:3"],
+                text("2.5"),
+                Some("The Name field must be at least 3."),
+            ),
+            (&["size:2"], text("abc"), Some("The Name field must be 2 characters.")),
+            (&["integer", "size:2"], Some(FieldValue::Int(2)), None),
+            (
+                &["between:2,3"],
+                text("abcd"),
+                Some("The Name field must be between 2 and 3 characters."),
+            ),
+            (&["numeric", "between:2,3"], Some(FieldValue::Float(2.5)), None),
+            (&["in:a,b"], text("c"), Some("The selected Name is invalid.")),
+            (&["not_in:a,b"], text("a"), Some("The selected Name is invalid.")),
+            (
+                &["not_regex:/^x/"],
+                text("xy"),
+                Some("The Name field format is invalid."),
+            ),
+            (&["regex:#^[0-9]+$#"], text("12"), None),
+            (
+                &["alpha"],
+                text("ab1"),
+                Some("The Name field must only contain letters."),
+            ),
+            (&["alpha"], text("ab"), None),
+            (&["alpha_dash"], text("a-b_c"), None),
+            (
+                &["alpha_dash"],
+                text("a b"),
+                Some("The Name field must only contain letters, numbers, dashes, and underscores."),
+            ),
+            (&["digits:3"], text("12"), Some("The Name field must be 3 digits.")),
+            (
+                &["digits_between:2,3"],
+                text("1234"),
+                Some("The Name field must be between 2 and 3 digits."),
+            ),
+            (&["digits_between:2,3"], text("123"), None),
+            (&["url"], text("https://user@[::1]:8080/a?b#c"), None),
+            (
+                &["url"],
+                text("example.com"),
+                Some("The Name field must be a valid URL."),
+            ),
+            (&["url"], text("1http://x"), Some("The Name field must be a valid URL.")),
+            (&["uuid"], text("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), None),
+            (
+                &["uuid"],
+                text("6ba7b810"),
+                Some("The Name field must be a valid UUID."),
+            ),
+            (&["ulid"], text("01ARZ3NDEKTSV4RRFFQ69G5FAV"), None),
+            (
+                &["ulid"],
+                text("81ARZ3NDEKTSV4RRFFQ69G5FAV"),
+                Some("The Name field must be a valid ULID."),
+            ),
+            (
+                &["starts_with:A,B"],
+                text("C1"),
+                Some("The Name field must start with one of the following: A, B."),
+            ),
+            (&["ends_with:x"], text("ax"), None),
+            (
+                &["ends_with:x"],
+                text("ay"),
+                Some("The Name field must end with one of the following: x."),
+            ),
+            (&["lowercase"], text("aB"), Some("The Name field must be lowercase.")),
+            (&["uppercase"], text("AB"), None),
+            (&["uppercase"], text("Ab"), Some("The Name field must be uppercase.")),
+            (&["nullable", "digits:2"], None, None),
+            (&["exists:users,id"], text("x"), None),
+        ];
+        for (rules, value, expected) in cases {
+            let parsed: Vec<Rule> = rules.iter().map(|rule| Rule::parse(rule)).collect();
+            let result = check(&parsed, value.as_ref(), "Name", "en").map(|(_, message)| message);
+            assert_eq!(result.as_deref(), expected, "{rules:?} {value:?}");
+        }
+    }
+
+    #[test]
+    fn malformed_parameters_are_unsupported() {
+        for rule in [
+            "max:x",
+            "between:1",
+            "between:a,b",
+            "digits:x",
+            "digits_between:1",
+            "digits_between:a,b",
+            "regex:abc",
+            "regex:/unclosed",
+            "regex:/(/",
+            "starts_with",
+            "required:x",
+        ] {
+            assert!(matches!(Rule::parse(rule), Rule::Unsupported(_)), "{rule}");
+            assert_eq!(Rule::parse(rule).code(), "invalid");
+        }
+        assert_eq!(format!("{:?}", Rule::parse("regex:/a/")), "Regex(a)");
+        assert_eq!(format!("{:?}", Rule::parse("not_regex:/a/")), "NotRegex(a)");
+        assert_eq!(format!("{:?}", Rule::parse("nope")), "Unsupported(nope)");
+        assert_eq!(format!("{:?}", Rule::named("mine", |_| Ok(()))), "Custom(mine)");
+        assert_eq!(format!("{:?}", Rule::from("between:1,2")), "between");
+        let codes: Vec<String> = [
+            "nullable",
+            "string",
+            "numeric",
+            "integer",
+            "boolean",
+            "date",
+            "size:1",
+            "in:a",
+            "not_in:a",
+            "alpha",
+            "alpha_num",
+            "alpha_dash",
+            "digits:1",
+            "digits_between:1,2",
+            "url",
+            "uuid",
+            "ulid",
+            "starts_with:a",
+            "ends_with:a",
+            "lowercase",
+            "uppercase",
+            "email",
+            "min:1",
+            "max:1",
+        ]
+        .iter()
+        .map(|rule| Rule::parse(rule).code().to_owned())
+        .collect();
+        assert_eq!(
+            codes,
+            [
+                "nullable",
+                "string",
+                "numeric",
+                "integer",
+                "boolean",
+                "date",
+                "size",
+                "in",
+                "notin",
+                "alpha",
+                "alphanum",
+                "alphadash",
+                "digits",
+                "digitsbetween",
+                "url",
+                "uuid",
+                "ulid",
+                "startswith",
+                "endswith",
+                "lowercase",
+                "uppercase",
+                "email",
+                "min",
+                "max",
+            ]
+        );
     }
 }

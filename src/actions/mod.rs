@@ -45,7 +45,7 @@ pub use build_template::BuildTemplate;
 pub use cancel_import::CancelImport;
 pub use choose_mode::ChooseMode;
 pub use commit_import::CommitImport;
-pub use configure_source::{ConfigureSource, SourceSettings};
+pub use configure_source::ConfigureSource;
 pub use delete_saved_mapping::DeleteSavedMapping;
 pub use discard_import::DiscardImport;
 pub use preview_import::PreviewImport;

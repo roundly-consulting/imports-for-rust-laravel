@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
-use crate::actions::SourceSettings;
 use crate::contract::ImportsApi;
+use crate::data::SourceSettings;
 use crate::data::{MappingInput, PruneReport, SaveMappingData, SavedMapping, SweepReport, UploadData, UploadFilesData};
 use crate::enums::{DuplicateMode, TemplateFormat};
 use crate::error::ImportsError;

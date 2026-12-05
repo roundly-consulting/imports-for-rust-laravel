@@ -10,7 +10,7 @@ use laravel::db::Builder;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 pub use self::row_query::RowQuery;
-use crate::actions::SourceSettings;
+use crate::data::SourceSettings;
 use crate::data::{
     ImportCounts, ImportPreview, ImportSource, ImportSummary, ImporterDescriptor, MappingInput, Progress,
     RollbackReport, RowFilter, SaveMappingData, SavedMapping, UploadData, UploadFilesData, UploadedFile,

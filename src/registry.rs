@@ -597,3 +597,330 @@ fn key_fields(key: &str, kind: &str, candidates: &[Vec<String>], names: &[&Field
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use package_toolkit_for_rust_laravel::async_trait;
+
+    use super::*;
+    use crate::definition::{FileKey, NaturalKey, RecordWrite};
+    use crate::enums::SourceFormat;
+    use crate::rows::ImportRow;
+
+    #[derive(Clone)]
+    struct Probe {
+        key: String,
+        ownership: Ownership,
+        fields: Vec<Field>,
+        natural: Option<NaturalKey>,
+        file_key: Option<FileKey>,
+        label_field: Option<String>,
+        modes: Vec<DuplicateMode>,
+        default_mode: DuplicateMode,
+        formats: Vec<SourceFormat>,
+        updates: bool,
+    }
+
+    impl Default for Probe {
+        fn default() -> Self {
+            Self {
+                key: "probe".to_owned(),
+                ownership: Ownership::column("team_id"),
+                fields: vec![Field::text("name")],
+                natural: None,
+                file_key: None,
+                label_field: None,
+                modes: vec![DuplicateMode::Skip],
+                default_mode: DuplicateMode::Skip,
+                formats: vec![SourceFormat::Csv],
+                updates: false,
+            }
+        }
+    }
+
+    #[async_trait]
+    impl Importer for Probe {
+        fn key(&self) -> String {
+            self.key.clone()
+        }
+
+        fn ownership(&self) -> Ownership {
+            self.ownership.clone()
+        }
+
+        async fn authorize(&self, _: Option<&ModelRef>, _: &ModelRef, _: ImportOperation) -> bool {
+            true
+        }
+
+        fn target(&self) -> ImportTarget {
+            table("probes", "Probe", &["id", "team_id", "name", "owner_id"])
+        }
+
+        fn fields(&self) -> Vec<Field> {
+            self.fields.clone()
+        }
+
+        async fn create(&self, _: &ImportRow, _: &ImportContext) -> Result<RecordWrite, ImportsError> {
+            Ok(RecordWrite::created(1))
+        }
+
+        fn supports_update(&self) -> bool {
+            self.updates
+        }
+
+        fn natural_key(&self) -> Option<NaturalKey> {
+            self.natural.clone()
+        }
+
+        fn unique_in_file(&self) -> Option<FileKey> {
+            self.file_key.clone()
+        }
+
+        fn label_field(&self) -> Option<String> {
+            self.label_field.clone()
+        }
+
+        fn modes(&self) -> Vec<DuplicateMode> {
+            self.modes.clone()
+        }
+
+        fn default_mode(&self) -> DuplicateMode {
+            self.default_mode
+        }
+
+        fn formats(&self) -> Vec<SourceFormat> {
+            self.formats.clone()
+        }
+    }
+
+    fn table(name: &str, morph: &str, columns: &[&str]) -> ImportTarget {
+        ImportTarget {
+            columns: columns.iter().map(|column| (*column).to_owned()).collect(),
+            ..ImportTarget::table(name, morph)
+        }
+    }
+
+    fn refused(probe: Probe) -> String {
+        match validate(&Definition::Rows(Arc::new(probe))) {
+            Ok(()) => String::new(),
+            Err(error) => match error {
+                ImportsError::InvalidImporter { rule, .. } | ImportsError::Unscoped { why: rule, .. } => rule,
+                other => other.to_string(),
+            },
+        }
+    }
+
+    fn vendor() -> Field {
+        Field::reference("vendor").to(table("vendors", "Vendor", &["id", "team_id", "name"]))
+    }
+
+    #[test]
+    fn a_sound_importer_passes() {
+        assert_eq!(refused(Probe::default()), "");
+        let probe = Probe {
+            fields: vec![
+                Field::text("name").rules("nullable|max:10"),
+                vendor().by(["name"]).store_as("vendor_id"),
+            ],
+            natural: Some(NaturalKey::by(["vendor_id"])),
+            file_key: Some(FileKey::by(["name"])),
+            label_field: Some("name".to_owned()),
+            modes: vec![DuplicateMode::Skip, DuplicateMode::Update],
+            default_mode: DuplicateMode::Update,
+            updates: true,
+            ..Probe::default()
+        };
+        assert_eq!(refused(probe), "");
+    }
+
+    // One table of cases per mistake reads better than one test each.
+    #[allow(clippy::too_many_lines)]
+    #[test]
+    fn every_definition_mistake_is_refused() {
+        let cases: Vec<(Probe, &str)> = vec![
+            (
+                Probe {
+                    key: "Bad Key".to_owned(),
+                    ..Probe::default()
+                },
+                "the key must match",
+            ),
+            (
+                Probe {
+                    key: String::new(),
+                    ..Probe::default()
+                },
+                "the key must match",
+            ),
+            (
+                Probe {
+                    ownership: Ownership::inherit(),
+                    ..Probe::default()
+                },
+                "ownership() must declare a rule",
+            ),
+            (
+                Probe {
+                    fields: Vec::new(),
+                    ..Probe::default()
+                },
+                "at least one field",
+            ),
+            (
+                Probe {
+                    fields: (0..=MAX_COLUMNS_CEILING)
+                        .map(|index| Field::text(format!("f{index}")))
+                        .collect(),
+                    ..Probe::default()
+                },
+                "more fields than a sheet has columns",
+            ),
+            (
+                Probe {
+                    fields: vec![Field::text("Name")],
+                    ..Probe::default()
+                },
+                "must be named",
+            ),
+            (
+                Probe {
+                    fields: vec![Field::text("a"), Field::text("a")],
+                    ..Probe::default()
+                },
+                "declared twice",
+            ),
+            (
+                Probe {
+                    fields: vec![Field::choice("a")],
+                    ..Probe::default()
+                },
+                "needs options()",
+            ),
+            (
+                Probe {
+                    fields: vec![Field::text("a").rules("exists:users,id")],
+                    ..Probe::default()
+                },
+                "database presence rule",
+            ),
+            (
+                Probe {
+                    fields: vec![Field::text("a").rules("after:today")],
+                    ..Probe::default()
+                },
+                "cannot check",
+            ),
+            (
+                Probe {
+                    fields: vec![Field::text("a").store_as("b")],
+                    ..Probe::default()
+                },
+                "is for reference fields",
+            ),
+            (
+                Probe {
+                    fields: vec![vendor().by(["name"]).store_as("1x")],
+                    ..Probe::default()
+                },
+                "not a column name",
+            ),
+            (
+                Probe {
+                    fields: vec![Field::text("vendor_id"), vendor().by(["name"]).store_as("vendor_id")],
+                    ..Probe::default()
+                },
+                "which is a field",
+            ),
+            (
+                Probe {
+                    natural: Some(NaturalKey::by(["nope"])),
+                    ..Probe::default()
+                },
+                "natural key field [nope] is not a field",
+            ),
+            (
+                Probe {
+                    fields: vec![vendor().by(["name"])],
+                    natural: Some(NaturalKey::by(["vendor"])),
+                    ..Probe::default()
+                },
+                "reference without store_as()",
+            ),
+            (
+                Probe {
+                    fields: vec![vendor().by(["name"]).store_as("vendor_id")],
+                    file_key: Some(FileKey::by(["vendor", "vendor_id"])),
+                    ..Probe::default()
+                },
+                "twice in one candidate",
+            ),
+            (
+                Probe {
+                    label_field: Some("nope".to_owned()),
+                    ..Probe::default()
+                },
+                "label_field() [nope] is not a field",
+            ),
+            (
+                Probe {
+                    modes: vec![DuplicateMode::Update],
+                    default_mode: DuplicateMode::Update,
+                    ..Probe::default()
+                },
+                "needs an update() callback",
+            ),
+            (
+                Probe {
+                    default_mode: DuplicateMode::CreateNew,
+                    ..Probe::default()
+                },
+                "default_mode() must be one of modes()",
+            ),
+            (
+                Probe {
+                    formats: Vec::new(),
+                    ..Probe::default()
+                },
+                "at least one format",
+            ),
+            (
+                Probe {
+                    fields: vec![Field::reference("vendor").by(["name"])],
+                    ..Probe::default()
+                },
+                "needs to() with a target table",
+            ),
+            (
+                Probe {
+                    fields: vec![vendor()],
+                    ..Probe::default()
+                },
+                "needs by() with at least one column",
+            ),
+            (
+                Probe {
+                    ownership: Ownership::column("owner_id"),
+                    fields: vec![vendor().by(["name"])],
+                    ..Probe::default()
+                },
+                "inherits",
+            ),
+        ];
+        for (probe, expected) in cases {
+            let why = refused(probe);
+            assert!(why.contains(expected), "expected [{expected}], got [{why}]");
+        }
+    }
+
+    #[test]
+    fn the_registry_refuses_a_shared_key() {
+        let registry = Registry::default();
+        registry.register(Definition::Rows(Arc::new(Probe::default())));
+        assert!(registry.has("probe").unwrap_or(false));
+        registry.register(Definition::Rows(Arc::new(Probe::default())));
+        registry.flush();
+        let error = registry.all().err().map_or_default(|error| error.to_string());
+        assert!(error.contains("probe"), "{error}");
+        assert!(registry.find("nope").is_err());
+    }
+}

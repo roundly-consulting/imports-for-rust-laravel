@@ -136,7 +136,7 @@
             },
             {
                 "name": "date1904",
-                "type": "tinyint",
+                "type": "tinyint(1)",
                 "nullable": false,
                 "default": "'0'",
                 "auto_increment": false

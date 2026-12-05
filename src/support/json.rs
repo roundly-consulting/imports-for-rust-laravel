@@ -78,7 +78,10 @@ mod tests {
     #[test]
     fn it_writes_what_php_writes() {
         let value = json!({"a/b": "é😀\u{2028}", "n": null, "list": [1, true]});
-        assert_eq!(encode(&value, false), r#"{"a\/b":"é😀 ","n":null,"list":[1,true]}"#);
+        assert_eq!(
+            encode(&value, false),
+            "{\"a\\/b\":\"\\u00e9\\ud83d\\ude00\\u2028\",\"n\":null,\"list\":[1,true]}"
+        );
         assert_eq!(
             encode(&value, true),
             "{\"a\\/b\":\"é😀\\u2028\",\"n\":null,\"list\":[1,true]}"

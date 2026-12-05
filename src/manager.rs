@@ -6,11 +6,13 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use crate::actions::{
     ApplyMapping, BuildErrorReport, BuildTemplate, CancelImport, ChooseMode, CommitImport, ConfigureSource,
     DeleteSavedMapping, DiscardImport, PreviewImport, PruneImports, ResumeImport, RollbackImport, SaveMapping,
-    SourceSettings, SuggestMapping, SweepImports, UploadFiles, UploadImport,
+    SuggestMapping, SweepImports, UploadFiles, UploadImport,
 };
 use crate::config::ImportsConfig;
 use crate::contract::ImportsApi;
-use crate::data::{MappingInput, PruneReport, SaveMappingData, SavedMapping, SweepReport, UploadData, UploadFilesData};
+use crate::data::{
+    MappingInput, PruneReport, SaveMappingData, SavedMapping, SourceSettings, SweepReport, UploadData, UploadFilesData,
+};
 use crate::enums::{DuplicateMode, TemplateFormat};
 use crate::error::ImportsError;
 use crate::mapping::MappingSuggestion;

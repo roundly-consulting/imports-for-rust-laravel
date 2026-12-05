@@ -566,16 +566,17 @@ mod tests {
         let mut out = Vec::new();
         while let Some(event) = reader.next()? {
             out.push(match event {
-                Event::Start(element) => format!(
-                    "<{}{}{}>",
-                    element.local,
-                    element
-                        .attributes
-                        .iter()
-                        .map(|attribute| format!(" {}={}", attribute.name, attribute.value))
-                        .collect::<String>(),
-                    if element.empty { "/" } else { "" }
-                ),
+                Event::Start(element) => {
+                    let mut text = format!("<{}", element.local);
+                    for attribute in &element.attributes {
+                        text.push(' ');
+                        text.push_str(&attribute.name);
+                        text.push('=');
+                        text.push_str(&attribute.value);
+                    }
+                    text.push_str(if element.empty { "/>" } else { ">" });
+                    text
+                }
                 Event::End { local, .. } => format!("</{local}>"),
                 Event::Text(text) => text,
             });

@@ -738,11 +738,11 @@ mod tests {
 
     #[test]
     fn iso_durations_are_strict() {
-        assert_eq!(iso_duration("P7D"), Some(Duration::from_secs(7 * 86_400)));
-        assert_eq!(iso_duration("PT6H"), Some(Duration::from_secs(6 * 3600)));
-        assert_eq!(iso_duration("PT30M"), Some(Duration::from_secs(1800)));
-        assert_eq!(iso_duration("P1M"), Some(Duration::from_secs(31 * 86_400)));
-        assert_eq!(iso_duration("P1Y"), Some(Duration::from_secs(366 * 86_400)));
+        assert_eq!(iso_duration("P7D"), Some(Duration::from_hours(168)));
+        assert_eq!(iso_duration("PT6H"), Some(Duration::from_hours(6)));
+        assert_eq!(iso_duration("PT30M"), Some(Duration::from_mins(30)));
+        assert_eq!(iso_duration("P1M"), Some(Duration::from_hours(744)));
+        assert_eq!(iso_duration("P1Y"), Some(Duration::from_hours(8784)));
         for bad in ["", "P", "PT", "7D", "P7", "PD", "P0D", "PT6", "P1DT", "P1D2Y", "p7d"] {
             assert_eq!(iso_duration(bad), None, "{bad}");
         }

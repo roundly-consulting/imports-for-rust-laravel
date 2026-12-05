@@ -1,0 +1,138 @@
+//! Queued previews and commits on the database queue: cancel, resume, the sweeper and pruning.
+
+mod common;
+
+use common::{Asset, r, team};
+use imports_for_rust_laravel::{BatchStatus, CellValue, CsvOptions, SessionStatus, SpreadsheetFactory, imports};
+use laravel::testing::prelude::*;
+
+fn create() -> Application {
+    common::configure()
+        .with_env("QUEUE_CONNECTION", "database")
+        .with_env("IMPORTS_SYNC_THRESHOLD", "1")
+        .with_env("IMPORTS_COMMIT_CHUNK_SIZE", "2")
+        .create()
+}
+
+fn assets(count: usize) -> Vec<Vec<CellValue>> {
+    (1..=count)
+        .map(|index| {
+            vec![
+                CellValue::from(format!("AST-{index}")),
+                CellValue::from(format!("Asset {index}")),
+            ]
+        })
+        .collect()
+}
+
+async fn work(app: &Application) {
+    app.command("queue:work --stop-when-empty").await.assert_successful();
+}
+
+#[laravel::test(app = create)]
+async fn a_queued_commit_can_be_cancelled_and_resumed(app: Application) -> laravel::Result<()> {
+    let (team, admin) = team("Acme").await?;
+    let file = SpreadsheetFactory::csv(&["Asset tag", "Name"], &assets(5), &CsvOptions::default())?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let mut session = owner.upload("assets", file.source()).await?.preview(None).await?;
+    assert!(session.is_validating().await?);
+    assert!(owner.running("assets").await?.is_none());
+    let error = imports()
+        .await?
+        .session(&session.id().to_string())
+        .await?
+        .mode(imports_for_rust_laravel::DuplicateMode::Update)
+        .await
+        .expect_err("a validating session keeps its mode");
+    assert_eq!(error.http_status(), 409, "{error}");
+    work(&app).await;
+    assert_eq!(session.status().await?, SessionStatus::Previewed);
+    assert_eq!(session.progress().await?.percent, 100);
+
+    let mut batch = session.commit().await?;
+    assert!(batch.is_running().await?);
+    assert_eq!(
+        owner.running("assets").await?.map(|running| running.id()),
+        Some(session.id())
+    );
+    assert_eq!(batch.progress().await?.processed, 0);
+    // The queue batch is cancelled; the import finishes as cancelled once a worker sees it.
+    let mut batch = batch.cancel().await?;
+    assert_eq!(batch.status().await?, BatchStatus::Running);
+    work(&app).await;
+    assert_eq!(batch.status().await?, BatchStatus::Cancelled);
+    assert_eq!(Asset::query().count().await?, 0);
+
+    let mut batch = batch.resume().await?;
+    assert!(batch.is_running().await?);
+    work(&app).await;
+    assert_eq!(batch.status().await?, BatchStatus::Completed);
+    assert!(batch.is_finished().await?);
+    assert_eq!(Asset::query().count().await?, 5);
+    assert_eq!(batch.records(None).await?.count().await?, 5);
+    assert!(session.is_committed().await?);
+    assert_eq!(session.batch().await?.map(|batch| batch.id()), Some(batch.id()));
+
+    let mut batch = batch.rollback().await?;
+    work(&app).await;
+    assert!(batch.is_rolled_back().await?);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_sweeper_fails_stuck_work_and_prune_clears_old_imports(app: Application) -> laravel::Result<()> {
+    let (team, admin) = team("Acme").await?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let file = SpreadsheetFactory::csv(&["Asset tag", "Name"], &assets(3), &CsvOptions::default())?;
+    let mut previewing = owner.upload("assets", file.source()).await?.preview(None).await?;
+    let file = SpreadsheetFactory::csv(&["Asset tag", "Name"], &assets(3), &CsvOptions::default())?;
+    let committed = owner.upload("assets", file.source()).await?;
+    // Nobody works the queue: both sit there until they go stale.
+    app.travel(7.hours());
+    let report = imports().await?.sweep().await?;
+    assert_eq!(report.failed_previews, 1, "{report:?}");
+    assert_eq!(previewing.status().await?, SessionStatus::PreviewFailed);
+
+    app.travel(3.days());
+    let report = imports().await?.sweep().await?;
+    assert_eq!(report.expired, 2, "{report:?}");
+    let _ = committed;
+    Ok(())
+}
+
+fn create_with_history() -> Application {
+    common::configure()
+        .with_env("IMPORTS_HISTORY_RETENTION", "P60D")
+        .create()
+}
+
+#[laravel::test(app = create_with_history)]
+async fn prune_drops_files_then_history(app: Application) -> laravel::Result<()> {
+    let (team, admin) = team("Acme").await?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let file = SpreadsheetFactory::csv(&["Asset tag", "Name"], &assets(3), &CsvOptions::default())?;
+    let mut batch = owner
+        .upload("assets", file.source())
+        .await?
+        .preview(None)
+        .await?
+        .commit()
+        .await?;
+    assert_eq!(batch.status().await?, BatchStatus::Completed);
+
+    app.travel(31.days());
+    let report = imports().await?.prune().await?;
+    assert_eq!((report.files, report.sessions), (1, 0), "{report:?}");
+    // The undo window closed long ago.
+    assert!(!batch.can_rollback().await?);
+
+    app.travel(30.days());
+    let report = imports().await?.prune().await?;
+    assert_eq!(
+        (report.sessions, report.batches, report.records),
+        (1, 1, 3),
+        "{report:?}"
+    );
+    assert_eq!(Asset::query().count().await?, 3);
+    Ok(())
+}

@@ -5,13 +5,16 @@
 
 #![allow(dead_code, missing_docs, clippy::missing_panics_doc, clippy::missing_errors_doc)]
 
+use imports_for_rust_laravel::http::ResolvesImportOwner;
 use imports_for_rust_laravel::{
-    Field, FileImporter, FileRules, ImportContext, ImportFile, ImportOperation, ImportRow, ImportTarget, Importer,
-    ImportsError, ImportsServiceProvider, Label, NaturalKey, Ownership, Record, RecordWrite,
+    Cell, ChangeDetection, DuplicateMode, Field, FileImporter, FileKey, FileRules, ImportContext, ImportFile,
+    ImportOperation, ImportRow, ImportTarget, Importer, ImportsError, ImportsServiceProvider, Label, Limits,
+    NaturalKey, Ownership, Record, RecordWrite, RollbackOutcome, Rule,
 };
 use laravel::auth::Authenticatable;
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
+use laravel::http::Request;
 use laravel::model::{create, model, update};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -68,6 +71,8 @@ pub struct Vendor {
     pub updated_at: Option<Timestamp>,
 }
 
+// `asset_tag` is the PHP workbench column.
+#[allow(clippy::struct_field_names)]
 #[model(table = "assets", morph = "Asset")]
 pub struct Asset {
     pub id: i64,
@@ -231,6 +236,183 @@ impl Importer for AssetsImporter {
     }
 }
 
+#[model(table = "invitations", morph = "Invitation")]
+pub struct Invitation {
+    pub id: i64,
+    pub team_id: i64,
+    pub email: String,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    pub role: String,
+    pub status: String,
+    pub age: Option<i64>,
+    pub score: Option<String>,
+    pub born_on: Option<String>,
+    pub active: bool,
+    pub joined_at: Option<Timestamp>,
+    pub invited_by_id: Option<i64>,
+    pub created_at: Option<Timestamp>,
+    pub updated_at: Option<Timestamp>,
+    pub deleted_at: Option<Timestamp>,
+}
+
+/// People join a team by invitation (the PHP workbench's `PeopleImporter`), with every field type
+/// and the optional hooks: undo revokes a pending invitation and keeps an accepted one.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PeopleImporter;
+
+#[async_trait]
+impl Importer for PeopleImporter {
+    fn key(&self) -> String {
+        "people".to_owned()
+    }
+
+    fn ownership(&self) -> Ownership {
+        Ownership::column("team_id")
+    }
+
+    async fn authorize(&self, actor: Option<&ModelRef>, owner: &ModelRef, _operation: ImportOperation) -> bool {
+        allowed(actor, owner).await
+    }
+
+    fn target(&self) -> ImportTarget {
+        ImportTarget::of::<Invitation>()
+    }
+
+    fn natural_key(&self) -> Option<NaturalKey> {
+        Some(NaturalKey::by(["email"]).case_insensitive())
+    }
+
+    fn unique_in_file(&self) -> Option<FileKey> {
+        Some(
+            FileKey::by(["email"])
+                .then(["first_name", "last_name"])
+                .case_insensitive(),
+        )
+    }
+
+    fn label_field(&self) -> Option<String> {
+        Some("email".to_owned())
+    }
+
+    fn modes(&self) -> Vec<DuplicateMode> {
+        vec![DuplicateMode::Skip, DuplicateMode::Update, DuplicateMode::CreateNew]
+    }
+
+    fn default_mode(&self) -> DuplicateMode {
+        DuplicateMode::Update
+    }
+
+    fn limits(&self) -> Limits {
+        Limits::from_config()
+            .with_rows(50)
+            .with_columns(20)
+            .with_cell_length(500)
+            .with_file_size(512)
+    }
+
+    fn change_detection(&self) -> ChangeDetection {
+        ChangeDetection::checksum_of(["role", "status"])
+    }
+
+    fn fields(&self) -> Vec<Field> {
+        vec![
+            Field::email("email")
+                .label(label("Email", "E-mail"))
+                .required()
+                .example("jane@example.com"),
+            Field::text("first_name")
+                .label(label("First name", "Meno"))
+                .rules("nullable|alpha_dash|max:40")
+                .normalize_using(|cell, _| cell.map(|cell| Cell::Text(cell.display().trim().to_owned()))),
+            Field::text("last_name")
+                .label(label("Last name", "Priezvisko"))
+                .aliases_in("sk", ["priezvisko"]),
+            Field::choice("role")
+                .label(label("Role", "Rola"))
+                .values(["admin", "member", "viewer"])
+                .default("member"),
+            Field::integer("age").min(16.0).max(120.0).help("Whole years."),
+            Field::decimal("score", 1).nullable(),
+            Field::date("born_on").formats(["d/m/Y"]),
+            Field::boolean("active").true_values(["ja"]).false_values(["nein"]),
+            Field::datetime("joined_at").default_null(),
+            Field::text("note")
+                .rule(Rule::named("nobanned", |value| {
+                    if value.as_text().contains("banned") {
+                        Err("No banned words.".to_owned())
+                    } else {
+                        Ok(())
+                    }
+                }))
+                .exclude_from_template(),
+            Field::reference("invited_by")
+                .to(ImportTarget::of::<User>())
+                .by(["email"])
+                .case_insensitive()
+                .owned_by(Ownership::column("team_id"))
+                .store_as("invited_by_id"),
+        ]
+    }
+
+    async fn create(&self, row: &ImportRow, context: &ImportContext) -> Result<RecordWrite, ImportsError> {
+        assert!(row.has("email") && !row.filled().is_empty() && row.filled_in("email"));
+        assert!(row.raw("email").is_some() && row.cell("email").is_some());
+        assert!(!row.all().is_empty() && !row.only(&["email"]).is_empty() && !row.except(&["email"]).is_empty());
+        assert_ne!(row.attributes(), [] as [(std::string::String, serde_json::Value); 0]);
+        let _ = (row.changes(), row.reference("invited_by"));
+        let invitation = create!(Invitation {
+            team_id: context.owner_id()?,
+            email: row.text("email").unwrap_or_default(),
+            first_name: row.text("first_name"),
+            last_name: row.text("last_name"),
+            role: row.text("role").unwrap_or_else(|| "member".to_owned()),
+            status: "pending".to_owned(),
+            age: row.int("age"),
+            score: row.decimal("score"),
+            born_on: row.date("born_on").map(|date| date.to_string()),
+            active: row.bool("active").unwrap_or(false),
+            joined_at: row.datetime("joined_at"),
+            invited_by_id: row.reference_id("invited_by"),
+        })
+        .await?;
+        let _ = context.query(&ImportTarget::of::<Invitation>(), None)?.count().await?;
+        let _ = (context.owner_attributes(), context.scope());
+        Ok(RecordWrite::created(invitation.id))
+    }
+
+    fn supports_update(&self) -> bool {
+        true
+    }
+
+    async fn update(
+        &self,
+        record: &Record,
+        row: &ImportRow,
+        _context: &ImportContext,
+    ) -> Result<RecordWrite, ImportsError> {
+        let id = record.id().unwrap_or_default();
+        if record.text("status").as_deref() == Some("pending") {
+            update!(Invitation::query().filter(Invitation::id.eq(id)) {
+                role: row.text("role").unwrap_or_else(|| "member".to_owned()),
+            })
+            .await?;
+        }
+        Ok(RecordWrite::linked(id))
+    }
+
+    async fn rollback(&self, record: &Record, _context: &ImportContext) -> Result<RollbackOutcome, ImportsError> {
+        if record.text("status").as_deref() == Some("accepted") {
+            return Ok(RollbackOutcome::Kept);
+        }
+        update!(Invitation::query().filter(Invitation::id.eq(record.id().unwrap_or_default())) {
+            status: "revoked".to_owned(),
+        })
+        .await?;
+        Ok(RollbackOutcome::Handled)
+    }
+}
+
 /// A file batch: each uploaded PDF, DOCX or text file becomes a document.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DocumentsImporter;
@@ -274,6 +456,25 @@ impl FileImporter for DocumentsImporter {
     }
 }
 
+/// The workbench's `TeamOwnerResolver`: a user's imports belong to their team.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TeamOwner;
+
+#[async_trait]
+impl ResolvesImportOwner for TeamOwner {
+    async fn resolve(&self, _request: &Request, user: Option<&ModelRef>) -> laravel::Result<Option<ModelRef>> {
+        let Some(user) = user else {
+            return Ok(None);
+        };
+        let id = user.id.to_string().parse::<i64>().unwrap_or(0);
+        Ok(User::query()
+            .find(id)
+            .await?
+            .and_then(|user| user.team_id)
+            .map(|team| ModelRef::new("Team", team)))
+    }
+}
+
 /// The database: in-memory SQLite unless the CI leg says otherwise.
 pub fn database() -> [(&'static str, String); 2] {
     [
@@ -295,6 +496,7 @@ pub fn on_sqlite() -> bool {
 pub fn provider() -> ImportsServiceProvider {
     ImportsServiceProvider::default()
         .importer(AssetsImporter)
+        .importer(PeopleImporter)
         .file_importer(DocumentsImporter)
         .api::<User>()
 }
@@ -303,6 +505,9 @@ pub fn configure_with(provider: ImportsServiceProvider) -> ApplicationBuilder {
     testing_for_rust_laravel::app::configure(DIR, OptionsServiceProvider::new())
         .with_providers(move |providers| {
             providers.add(provider);
+        })
+        .with_services(|app| {
+            app.instance_as(std::sync::Arc::new(TeamOwner) as std::sync::Arc<dyn ResolvesImportOwner>);
         })
         .with_envs(database())
         .with_env("QUEUE_CONNECTION", "sync")
@@ -320,8 +525,11 @@ pub fn create() -> Application {
     configure().create()
 }
 
-/// A team and its admin.
+/// A team and its admin. The first call gives the test its own temporary `local` disk, so tests
+/// running side by side never share a session's files.
 pub async fn team(name: &str) -> laravel::Result<(Team, User)> {
+    // Fails once a disk is resolved (a second team in the same test): that disk is already fake.
+    let _ = laravel::storage::fake("local");
     let team = create!(Team { name: name.to_owned() }).await?;
     let admin = create!(User {
         team_id: Some(team.id),

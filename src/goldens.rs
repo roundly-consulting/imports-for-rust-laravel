@@ -205,6 +205,8 @@ fn mixed() -> Vec<Vec<CellValue>> {
     ]
 }
 
+// One walk over the golden, workbook by workbook.
+#[allow(clippy::too_many_lines)]
 #[test]
 fn the_xlsx_writer_matches_the_contract() {
     let expected = golden("xlsx-writer.json");
@@ -214,7 +216,7 @@ fn the_xlsx_writer_matches_the_contract() {
         write(false, false, |writer| {
             writer
                 .add_sheet("Data", mixed(), &SheetLayout::default())
-                .unwrap_or_else(|_| panic!("sheet"))
+                .unwrap_or_else(|_| panic!("sheet"));
         }),
     );
     workbooks.insert(
@@ -366,15 +368,16 @@ fn the_xlsx_writer_matches_the_contract() {
 
 fn csv_value(value: &Value) -> CsvValue {
     match value {
-        Value::Null => CsvValue::Null,
         Value::Bool(flag) => CsvValue::Bool(*flag),
         Value::Number(number) if number.is_i64() => CsvValue::Int(number.as_i64().unwrap_or(0)),
         Value::Number(number) => CsvValue::Float(number.as_f64().unwrap_or(0.0)),
         Value::String(text) => CsvValue::Text(text.clone()),
-        _ => CsvValue::Null,
+        Value::Null | Value::Array(_) | Value::Object(_) => CsvValue::Null,
     }
 }
 
+// One walk over the golden, section by section.
+#[allow(clippy::too_many_lines)]
 #[test]
 fn the_csv_reader_and_writer_match_the_contract() {
     register_translations();
@@ -664,8 +667,7 @@ fn the_cell_normaliser_matches_the_contract() {
         let field = &fields
             .iter()
             .find(|(name, _)| *name == kind)
-            .map(|(_, field)| field.clone())
-            .unwrap_or_else(|| panic!("{kind}"));
+            .map_or_else(|| panic!("{kind}"), |(_, field)| field.clone());
         let cell = match cell_kind {
             "text" => Cell::Text(raw.to_owned()),
             "number" => Cell::Number(raw.to_owned()),

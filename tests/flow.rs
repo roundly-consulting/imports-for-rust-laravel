@@ -107,11 +107,11 @@ async fn an_xlsx_updates_matched_records(app: Application) -> laravel::Result<()
     let mut batch = session.commit().await?;
     let summary = batch.summary().await?;
     assert_eq!((summary.created, summary.updated), (1, 1));
-    let updated = Asset::query()
+    let laptop = Asset::query()
         .filter(Asset::asset_tag.eq("AST-1".to_owned()))
         .first()
         .await?
         .expect("the asset");
-    assert_eq!(updated.name, "New laptop");
+    assert_eq!(laptop.name, "New laptop");
     Ok(())
 }

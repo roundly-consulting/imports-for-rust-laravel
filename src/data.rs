@@ -897,6 +897,13 @@ impl<K: Into<String>, F: Into<String>> FromIterator<(K, F)> for MappingInput {
     }
 }
 
+/// Header text → field: `session.map([("Asset tag", "asset_tag"), ("Name", "name")])`.
+impl<K: Into<String>, F: Into<String>, const N: usize> From<[(K, F); N]> for MappingInput {
+    fn from(pairs: [(K, F); N]) -> Self {
+        pairs.into_iter().collect()
+    }
+}
+
 impl MappingInput {
     /// The mapping a JSON body gives (`{"Name": "name", "2": "email"}` — PHP's array keys: a
     /// canonical integer is a column number).
@@ -917,4 +924,15 @@ impl MappingInput {
                 .collect(),
         )
     }
+}
+
+/// How the stored file is read again: another sheet (XLSX), delimiter (CSV) or header row.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SourceSettings {
+    /// The sheet.
+    pub sheet: Option<crate::reading::SheetSelector>,
+    /// The delimiter.
+    pub delimiter: Option<char>,
+    /// The header row.
+    pub header_row: Option<u64>,
 }

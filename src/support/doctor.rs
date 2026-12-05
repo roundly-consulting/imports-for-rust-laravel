@@ -102,7 +102,7 @@ pub(crate) async fn run() -> Vec<DoctorFinding> {
         .stores
         .get(&store)
         .map(|settings| settings.driver().to_owned());
-    findings.push(if matches!(store_driver.as_deref(), Some("array" | "file" | "null")) {
+    findings.push(if matches!(store_driver.as_deref(), Some("memory" | "discard" | "array" | "file" | "null")) {
         DoctorFinding::new(
             "lock_store",
             "warning",

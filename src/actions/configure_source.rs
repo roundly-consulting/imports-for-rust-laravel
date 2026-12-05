@@ -2,6 +2,7 @@ use laravel::model::update;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use super::upload_import::FileFacts;
+use crate::data::SourceSettings;
 use crate::enums::{DelimiterSource, ImportOperation, SessionStatus, SourceFormat};
 use crate::error::ImportsError;
 use crate::events::ImportMapped;
@@ -10,17 +11,6 @@ use crate::reading::{ReadOptions, SheetSelector};
 use crate::registry::Definition;
 use crate::support::temp::TempDir;
 use crate::support::{clock, files, state};
-
-/// How the stored file is read again: another sheet (XLSX), delimiter (CSV) or header row.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SourceSettings {
-    /// The sheet.
-    pub sheet: Option<SheetSelector>,
-    /// The delimiter.
-    pub delimiter: Option<char>,
-    /// The header row.
-    pub header_row: Option<u64>,
-}
 
 /// Changes how the stored file is read and re-reads its headers. The mapping is suggested again
 /// and any preview is dropped.

@@ -298,7 +298,10 @@ async fn sessions_store<U: ApiUser>(Params(importer): Params<String>, request: R
             if let Some(mode) = input.mode.as_deref().and_then(DuplicateMode::from_value) {
                 session = session.mode(mode).await?;
             }
-            Ok(respond(201, &resources::session(session.model()).await?))
+            Ok(respond(
+                201,
+                &json!({ "data": resources::session(session.model()).await? }),
+            ))
         }
         .await,
     )
@@ -330,7 +333,10 @@ async fn sessions_store_files<U: ApiUser>(
                 .imports
                 .upload_files(&importer, files, input.locale.as_deref())
                 .await?;
-            Ok(respond(201, &resources::session(session.model()).await?))
+            Ok(respond(
+                201,
+                &json!({ "data": resources::session(session.model()).await? }),
+            ))
         }
         .await,
     )
@@ -376,7 +382,10 @@ async fn sessions_show<U: ApiUser>(Params(session): Params<String>, request: Req
             let mut handle = scope::<U>(&request).await?.imports.session(&session).await?;
             // Asks authorize(View) before anything renders.
             handle.status().await?;
-            Ok(respond(200, &resources::session(handle.model()).await?))
+            Ok(respond(
+                200,
+                &json!({ "data": resources::session(handle.model()).await? }),
+            ))
         }
         .await,
     )
@@ -409,7 +418,10 @@ async fn sessions_source<U: ApiUser>(Params(session): Params<String>, request: R
             if let Some(row) = input.header_row {
                 handle = handle.use_header_row(row).await?;
             }
-            Ok(respond(200, &resources::session(handle.model()).await?))
+            Ok(respond(
+                200,
+                &json!({ "data": resources::session(handle.model()).await? }),
+            ))
         }
         .await,
     )
@@ -547,7 +559,10 @@ async fn sessions_map<U: ApiUser>(Params(session): Params<String>, request: Requ
             let handle = scope::<U>(&request).await?.imports.session(&session).await?;
             let input: MapInput = validated(&request).await?;
             let handle = handle.map(map_input(input)?).await?;
-            Ok(respond(200, &resources::session(handle.model()).await?))
+            Ok(respond(
+                200,
+                &json!({ "data": resources::session(handle.model()).await? }),
+            ))
         }
         .await,
     )
@@ -569,7 +584,10 @@ async fn sessions_save_mapping<U: ApiUser>(
             let handle = scope::<U>(&request).await?.imports.session(&session).await?;
             let input: SaveMappingInput = validated(&request).await?;
             let handle = handle.save_mapping(&input.name).await?;
-            Ok(respond(200, &resources::session(handle.model()).await?))
+            Ok(respond(
+                200,
+                &json!({ "data": resources::session(handle.model()).await? }),
+            ))
         }
         .await,
     )
@@ -591,7 +609,10 @@ async fn preview_mode<U: ApiUser>(Params(session): Params<String>, request: Requ
             let input: ModeInput = validated(&request).await?;
             let mode = DuplicateMode::from_value(&input.mode).unwrap_or(DuplicateMode::Skip);
             let handle = handle.mode(mode).await?;
-            Ok(respond(200, &resources::session(handle.model()).await?))
+            Ok(respond(
+                200,
+                &json!({ "data": resources::session(handle.model()).await? }),
+            ))
         }
         .await,
     )
@@ -607,7 +628,10 @@ async fn preview_run<U: ApiUser>(Params(session): Params<String>, request: Reque
                 .await?
                 .preview(None)
                 .await?;
-            Ok(respond(202, &resources::session(handle.model()).await?))
+            Ok(respond(
+                202,
+                &json!({ "data": resources::session(handle.model()).await? }),
+            ))
         }
         .await,
     )

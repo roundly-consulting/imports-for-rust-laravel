@@ -49,6 +49,25 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("invitations", |table| {
+            table.id();
+            table.big_integer("team_id");
+            table.string("email");
+            table.string("first_name").nullable();
+            table.string("last_name").nullable();
+            table.string("role").length(16);
+            table.string("status").length(16).default("pending");
+            table.big_integer("age").nullable();
+            table.string("score").nullable();
+            table.string("born_on").nullable();
+            table.boolean("active").default("0");
+            table.timestamp("joined_at").nullable();
+            table.big_integer("invited_by_id").nullable();
+            table.timestamps();
+            table.soft_deletes();
+        })
+        .await?;
+    tx.schema()
         .create("documents", |table| {
             table.id();
             table.big_integer("team_id");
