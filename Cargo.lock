@@ -1428,6 +1428,7 @@ dependencies = [
  "deunicode",
  "futures-util",
  "hex",
+ "imports-for-rust-laravel",
  "jiff 1.1.0",
  "laravel-rust",
  "miniz_oxide",
@@ -4721,6 +4722,10 @@ version = "0.1.0"
 
 [[patch.unused]]
 name = "sentinel-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "shops-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
