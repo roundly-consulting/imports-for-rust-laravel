@@ -27,11 +27,22 @@ pub fn ascii(value: &str) -> String {
         .map(|character| {
             if character.is_ascii() {
                 character.to_string()
+            } else if is_cjk(character) {
+                // Laravel's transliteration tables have no CJK: those characters are dropped.
+                String::new()
             } else {
                 deunicode::deunicode_char(character).unwrap_or("").to_owned()
             }
         })
         .collect()
+}
+
+/// Han, kana and hangul: scripts `Str::ascii()` drops.
+fn is_cjk(character: char) -> bool {
+    matches!(
+        character,
+        '\u{2E80}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7AF}' | '\u{F900}'..='\u{FAFF}' | '\u{20000}'..='\u{3FFFF}'
+    )
 }
 
 /// `Str::slug()` with `-` as the separator.

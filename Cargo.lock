@@ -4596,6 +4596,10 @@ name = "jwt-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "kubernetes-api-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "lifecycle-for-rust-laravel"
 version = "0.1.0"
 
@@ -4637,6 +4641,10 @@ version = "0.1.0"
 
 [[patch.unused]]
 name = "permissions-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "plausible-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
@@ -4693,4 +4701,8 @@ version = "0.1.0"
 
 [[patch.unused]]
 name = "two-factor-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "webhooks-for-rust-laravel"
 version = "0.1.0"

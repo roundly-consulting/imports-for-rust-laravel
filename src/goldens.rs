@@ -592,3 +592,114 @@ fn the_value_helpers_match_the_contract() {
         );
     }
 }
+
+#[test]
+fn the_header_normaliser_matches_the_contract() {
+    for entry in golden("values.json")["headers"].as_array().cloned().unwrap_or_default() {
+        assert_eq!(
+            Some(crate::mapping::normalize_header(entry[0].as_str()).as_str()),
+            entry[1].as_str(),
+            "header {entry}"
+        );
+    }
+}
+
+#[test]
+fn the_cell_normaliser_matches_the_contract() {
+    use crate::definition::{Field, FieldValue, Label};
+    use crate::pipeline::normalizer::CellNormalizer;
+    use crate::reading::Cell;
+
+    register_translations();
+    let formats = |list: &[&str]| list.iter().map(|format| (*format).to_owned()).collect::<Vec<_>>();
+    let dates = formats(&["Y-m-d", "d.m.Y", "j.n.Y", "j. n. Y"]);
+    let datetimes = formats(&["Y-m-d H:i:s", "Y-m-d H:i", "d.m.Y H:i", "j.n.Y H:i"]);
+    let locales = vec!["en".to_owned(), "sk".to_owned()];
+    let bratislava = TimeZone::get("Europe/Bratislava").unwrap_or(TimeZone::UTC);
+    let slovak = CellNormalizer::new(
+        "sk",
+        bratislava.clone(),
+        20,
+        dates.clone(),
+        datetimes.clone(),
+        false,
+        locales.clone(),
+    );
+    let english = CellNormalizer::new("en", TimeZone::UTC, 20, dates, datetimes, true, locales);
+    let fields: Vec<(&str, Field)> = vec![
+        ("text", Field::text("t")),
+        ("integer", Field::integer("i")),
+        ("decimal", Field::decimal("d", 2)),
+        (
+            "boolean",
+            Field::boolean("b").true_values(["ok"]).false_values(["nope"]),
+        ),
+        ("date", Field::date("dt").formats(["m/d/Y"])),
+        ("datetime", Field::datetime("dtt")),
+        ("email", Field::email("e")),
+        (
+            "choice",
+            Field::choice("c").options([
+                ("active", Label::from([("en", "Active"), ("sk", "Aktívny")])),
+                ("01", Label::from("Code one")),
+                ("x", Label::from("Ex")),
+            ]),
+        ),
+        ("defaulted", Field::text("df").default("fallback")),
+    ];
+    let entries = golden("values.json")["normalized"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut checked = 0;
+    for entry in entries {
+        let (Some(kind), Some(cell_kind), Some(raw), Some(locale)) = (
+            entry[0].as_str(),
+            entry[1].as_str(),
+            entry[2].as_str(),
+            entry[3].as_str(),
+        ) else {
+            panic!("a malformed entry {entry}");
+        };
+        let field = &fields
+            .iter()
+            .find(|(name, _)| *name == kind)
+            .map(|(_, field)| field.clone())
+            .unwrap_or_else(|| panic!("{kind}"));
+        let cell = match cell_kind {
+            "text" => Cell::Text(raw.to_owned()),
+            "number" => Cell::Number(raw.to_owned()),
+            "boolean" => Cell::Boolean(raw == "TRUE"),
+            "date" => Cell::Date(civil(raw)),
+            _ => Cell::Error(raw.to_owned()),
+        };
+        let normalizer = if locale == "sk" { &slovak } else { &english };
+        let coerced = normalizer.normalize(field, Some(&cell));
+        assert_eq!(coerced.error.as_deref(), entry[4].as_str(), "error {entry}");
+        let params: serde_json::Map<String, Value> = coerced.params.iter().cloned().collect();
+        let expected_params = entry[5].as_object().cloned().unwrap_or_default();
+        assert_eq!(params, expected_params, "params {entry}");
+        let actual = match &coerced.value {
+            None => Value::Null,
+            Some(FieldValue::Text(text) | FieldValue::Decimal(text)) => Value::String(text.clone()),
+            Some(FieldValue::Int(number)) => json!(number),
+            Some(FieldValue::Bool(flag)) => json!(flag),
+            Some(FieldValue::Float(number)) => json!(number),
+            // A date is the calendar day: PHP's Carbon also names the session zone.
+            Some(FieldValue::Date(day)) => {
+                let zone = if locale == "sk" { "Europe/Bratislava" } else { "UTC" };
+                Value::String(format!("{} 00:00:00 {zone}", day.strftime("%Y-%m-%d")))
+            }
+            Some(FieldValue::DateTime(instant)) => Value::String(format!(
+                "{} UTC",
+                instant
+                    .to_zoned_datetime(TimeZone::UTC)
+                    .datetime()
+                    .strftime("%Y-%m-%d %H:%M:%S")
+            )),
+        };
+        assert_eq!(actual, entry[6], "value {entry}");
+        checked += 1;
+    }
+    assert!(checked > 700, "only {checked} entries");
+}
