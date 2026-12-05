@@ -307,4 +307,38 @@ mod tests {
         assert_eq!(read("\\Y\\: Y", "Y: 2026").as_deref(), Some("2026-01-01 00:00:00"));
         assert_eq!(read("y", "69").as_deref(), Some("2069-01-01 00:00:00"));
     }
+
+    #[test]
+    fn every_format_letter_writes_like_php() {
+        let date = jiff::civil::date(2026, 1, 15).at(14, 5, 9, 0);
+        assert_eq!(
+            format_civil(date, "D l N w M F a A g G h H i s y Y j n d m U e \\Y"),
+            "Thu Thursday 4 4 Jan January pm PM 2 14 02 14 05 09 26 2026 15 1 15 01 1768485909 UTC Y"
+        );
+        let midnight = jiff::civil::date(-5, 12, 3).at(0, 0, 0, 0);
+        assert_eq!(format_civil(midnight, "g a Y"), "12 am -0005");
+    }
+
+    #[test]
+    fn every_parse_letter_reads_like_php() {
+        let read = |format_string: &str, value: &str| {
+            parse(format_string, value, &TimeZone::UTC).map(|date| format_civil(date, "Y-m-d H:i:s"))
+        };
+        assert_eq!(
+            read("D, d F Y G:i:s", "Thu, 15 January 2026 14:05:09").as_deref(),
+            Some("2026-01-15 14:05:09")
+        );
+        assert_eq!(
+            read("l j M y", "Thursday 15 Jan 26").as_deref(),
+            Some("2026-01-15 00:00:00")
+        );
+        assert_eq!(read("U", "1768485909").as_deref(), Some("2026-01-15 14:05:09"));
+        assert_eq!(
+            read("h:i a", "12:30 am").map(|text| text[11..].to_owned()).as_deref(),
+            Some("00:30:00")
+        );
+        assert_eq!(read("d.m.Y", "15.01.2026 extra"), None);
+        assert_eq!(read("D d", "Xyz 15"), None);
+        assert_eq!(read("\\T", "X"), None);
+    }
 }

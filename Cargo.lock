@@ -4732,6 +4732,10 @@ name = "tags-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "teams-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "tickets-for-rust-laravel"
 version = "0.1.0"
 

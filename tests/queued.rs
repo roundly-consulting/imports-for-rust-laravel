@@ -257,3 +257,23 @@ async fn the_sweeper_fails_an_abandoned_commit_and_undo(app: Application) -> lar
     assert_eq!(active, 0, "{report:?}");
     Ok(())
 }
+
+#[laravel::test(app = create)]
+async fn one_commit_per_owner_and_importer_runs_at_a_time(app: Application) -> laravel::Result<()> {
+    let (team, admin) = team("Acme").await?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let first = SpreadsheetFactory::csv(&["Asset tag", "Name"], &assets(3), &CsvOptions::default())?;
+    let second = SpreadsheetFactory::csv(&["Asset tag", "Name"], &assets(3), &CsvOptions::default())?;
+    let first = owner.upload("assets", first.source()).await?.preview(None).await?;
+    let second = owner.upload("assets", second.source()).await?.preview(None).await?;
+    work(&app).await;
+    let running = first.commit().await?;
+    let error = second.commit().await.expect_err("one at a time");
+    assert!(
+        matches!(&error, imports_for_rust_laravel::ImportsError::AlreadyRunning { running_session_id: Some(id) } if *id == running.model().session_id.to_string()),
+        "{error:?}"
+    );
+    assert_eq!(error.http_status(), 409);
+    work(&app).await;
+    Ok(())
+}
