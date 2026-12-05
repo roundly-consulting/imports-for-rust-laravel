@@ -148,13 +148,19 @@ pub(crate) struct CommitFinished {
 #[callback]
 impl CommitFinished {
     async fn finally(self, batch: &Batch) -> laravel::Result<()> {
+        if crate::support::commits::stale(batch, self.batch_id, false).await? {
+            return Ok(());
+        }
         crate::actions::finish_import::FinishImport::new()
             .execute(self.batch_id, batch.is_cancelled())
             .await?;
         Ok(())
     }
 
-    async fn catch(self, error: &laravel::Error) -> laravel::Result<()> {
+    async fn catch(self, batch: &Batch, error: &laravel::Error) -> laravel::Result<()> {
+        if crate::support::commits::stale(batch, self.batch_id, false).await? {
+            return Ok(());
+        }
         crate::actions::fail_import::FailImport::new()
             .execute(self.batch_id, "chunk_failed", Some(&error.to_string()))
             .await?;
@@ -171,6 +177,9 @@ pub(crate) struct RollbackFinished {
 #[callback]
 impl RollbackFinished {
     async fn finally(self, batch: &Batch) -> laravel::Result<()> {
+        if crate::support::commits::stale(batch, self.batch_id, true).await? {
+            return Ok(());
+        }
         let failure = batch.has_failures().then_some("chunk_failed");
         crate::actions::finish_rollback::FinishRollback::new()
             .execute(self.batch_id, failure)

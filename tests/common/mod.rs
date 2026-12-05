@@ -120,6 +120,30 @@ async fn allowed(actor: Option<&ModelRef>, owner: &ModelRef) -> bool {
     )
 }
 
+/// Rows named `flaky…` lose the database connection this many more times (per name, so tests
+/// running side by side don't share a switch).
+pub static FLAKY: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, u32>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Sets how many more times the row named `name` fails with a lost connection.
+pub fn flaky(name: &str, failures: u32) {
+    FLAKY
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(name.to_owned(), failures);
+}
+
+fn flaky_fails(name: &str) -> bool {
+    let mut flaky = FLAKY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    match flaky.get_mut(name) {
+        Some(left) if *left > 0 => {
+            *left -= 1;
+            true
+        }
+        _ => false,
+    }
+}
+
 /// The README's importer, plus a vendor and an assignee.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AssetsImporter;
@@ -197,6 +221,9 @@ impl Importer for AssetsImporter {
         match name.as_str() {
             "boom" => return Err(ImportsError::Row("The row exploded.".to_owned())),
             "crash" => return Err(ImportsError::Framework(laravel::Error::msg("The disk is gone."))),
+            flaky if flaky.starts_with("flaky") && flaky_fails(flaky) => {
+                return Err(ImportsError::Framework(laravel::db::sqlx::Error::PoolTimedOut.into()));
+            }
             _ => {}
         }
         let asset = create!(Asset {

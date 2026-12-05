@@ -43,6 +43,24 @@ pub(crate) async fn dispatch_or_fail(batch: &ImportBatch, from: i64) -> Result<(
     Ok(())
 }
 
+/// Whether a job batch's callback is stale: a batch the import abandoned (cancelled by the sweep
+/// or a failed undo) and has since replaced with a resumed one. Its late callbacks must not close
+/// the run that replaced it (PHP `Commits::stale`).
+pub(crate) async fn stale(laravel: &queue::Batch, batch_id: i64, rollback: bool) -> Result<bool, ImportsError> {
+    if !laravel.is_cancelled() {
+        return Ok(false);
+    }
+    let Some(batch) = ImportBatch::query().find(batch_id).await? else {
+        return Ok(false);
+    };
+    let current = if rollback {
+        batch.rollback_batch_id
+    } else {
+        batch.laravel_batch_id
+    };
+    Ok(current.is_some_and(|current| current != laravel.id().to_string()))
+}
+
 async fn dispatch(batch: &ImportBatch, from: i64) -> Result<(), ImportsError> {
     if from >= batch.total_chunks {
         crate::actions::finish_import::FinishImport::new()

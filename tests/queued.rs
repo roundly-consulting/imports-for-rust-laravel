@@ -136,3 +136,124 @@ async fn prune_drops_files_then_history(app: Application) -> laravel::Result<()>
     assert_eq!(Asset::query().count().await?, 3);
     Ok(())
 }
+
+fn create_once() -> Application {
+    common::configure()
+        .with_env("QUEUE_CONNECTION", "database")
+        .with_env("IMPORTS_COMMIT_CHUNK_SIZE", "2")
+        .with_env("IMPORTS_COMMIT_TRIES", "1")
+        .create()
+}
+
+fn rows_with(name_at_row_four: &str) -> Vec<Vec<CellValue>> {
+    let mut rows = assets(6);
+    // Data row 3 is spreadsheet row 4: the first row of the second chunk.
+    rows[2][1] = CellValue::from(name_at_row_four);
+    rows
+}
+
+#[laravel::test(app = create_once)]
+async fn a_failed_import_resumes_from_the_next_chunk(app: Application) -> laravel::Result<()> {
+    let (team, admin) = team("Acme").await?;
+    common::flaky("flaky-resume", u32::MAX);
+    let file = SpreadsheetFactory::csv(
+        &["Asset tag", "Name"],
+        &rows_with("flaky-resume"),
+        &CsvOptions::default(),
+    )?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let mut batch = owner
+        .upload("assets", file.source())
+        .await?
+        .preview(None)
+        .await?
+        .commit()
+        .await?;
+    work(&app).await;
+    assert_eq!(batch.status().await?, BatchStatus::Failed);
+    assert_eq!(batch.model().chunks_completed, 1);
+    assert_eq!(Asset::query().count().await?, 2);
+    assert!(batch.can_rollback().await?);
+    // A late duplicate of the failure callback changes nothing.
+    assert!(owner.running("assets").await?.is_none());
+
+    common::flaky("flaky-resume", 0);
+    let mut batch = batch.resume().await?;
+    work(&app).await;
+    assert_eq!(batch.status().await?, BatchStatus::Completed);
+    assert_eq!(Asset::query().count().await?, 6);
+    assert_eq!(batch.summary().await?.created, 6);
+    let error = batch.resume().await.expect_err("a completed import resumes no more");
+    assert_eq!(error.http_status(), 409, "{error}");
+    Ok(())
+}
+
+fn create_retrying() -> Application {
+    common::configure()
+        .with_env("QUEUE_CONNECTION", "database")
+        .with_env("IMPORTS_COMMIT_CHUNK_SIZE", "2")
+        .with_env("IMPORTS_COMMIT_TRIES", "3")
+        .with_env("IMPORTS_COMMIT_BACKOFF", "0")
+        .create()
+}
+
+#[laravel::test(app = create_retrying)]
+async fn infrastructure_errors_retry_the_chunk(app: Application) -> laravel::Result<()> {
+    let (team, admin) = team("Acme").await?;
+    common::flaky("flaky-retry", 1);
+    let file = SpreadsheetFactory::csv(
+        &["Asset tag", "Name"],
+        &rows_with("flaky-retry"),
+        &CsvOptions::default(),
+    )?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let mut batch = owner
+        .upload("assets", file.source())
+        .await?
+        .preview(None)
+        .await?
+        .commit()
+        .await?;
+    work(&app).await;
+    work(&app).await;
+    assert_eq!(batch.status().await?, BatchStatus::Completed);
+    let summary = batch.summary().await?;
+    assert_eq!((summary.created, summary.failed), (6, 0));
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_sweeper_fails_an_abandoned_commit_and_undo(app: Application) -> laravel::Result<()> {
+    let (team, admin) = team("Acme").await?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let file = SpreadsheetFactory::csv(&["Asset tag", "Name"], &assets(4), &CsvOptions::default())?;
+    let session = owner.upload("assets", file.source()).await?.preview(None).await?;
+    work(&app).await;
+    let mut batch = session.commit().await?;
+    // Nobody works the queue: the commit makes no progress until it is abandoned.
+    app.travel(7.hours());
+    let report = imports().await?.sweep().await?;
+    assert_eq!(report.failed_commits, 1, "{report:?}");
+    assert_eq!(batch.status().await?, BatchStatus::Failed);
+    assert!(owner.running("assets").await?.is_none());
+
+    // The failed import resumes, finishes, then its undo is abandoned too.
+    let mut batch = batch.resume().await?;
+    work(&app).await;
+    assert_eq!(batch.status().await?, BatchStatus::Completed);
+    let mut batch = batch.rollback().await?;
+    app.travel(7.hours());
+    let report = imports().await?.sweep().await?;
+    assert_eq!(report.failed_rollbacks, 1, "{report:?}");
+    assert!(!batch.is_rolled_back().await?);
+
+    // The retried undo survives the late callbacks of the one it abandoned.
+    let mut batch = batch.rollback().await?;
+    work(&app).await;
+    assert!(batch.is_rolled_back().await?);
+    let report = batch.rollback_report().await?;
+    // The workbench's assets soft-delete: the undo trashed all four.
+    let active = Asset::query().filter(Asset::deleted_at.is_null()).count().await?;
+    assert_eq!(active, 0, "{report:?}");
+    Ok(())
+}
