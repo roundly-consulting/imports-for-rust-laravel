@@ -373,3 +373,110 @@ async fn batches_cancel_and_resume_over_the_api(app: Application) -> laravel::Re
     assert!(matches!(cancelled.status().as_u16(), 202 | 409), "{}", cancelled.text());
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn a_huge_rows_page_answers_an_empty_page(app: Application) -> laravel::Result<()> {
+    let (_, admin) = team("Acme").await?;
+    let template = app
+        .get("/api/imports/importers/assets/template?format=csv")
+        .acting_as(&admin)
+        .await;
+    template.assert_ok();
+    let file = format!("{}AST-9,Laptop,active\nAST-10,Phone,active\n", template.text());
+    let uploaded = app
+        .post("/api/imports/importers/assets/sessions")
+        .attach("file", Attachment::from_data(file.into_bytes(), "assets.csv"))
+        .acting_as(&admin)
+        .await;
+    uploaded.assert_status(201);
+    let id = uploaded.json()["data"]["id"].as_i64().expect("an id");
+    app.post(format!("/api/imports/sessions/{id}/preview"))
+        .acting_as(&admin)
+        .await
+        .assert_status(202);
+    let preview = app
+        .get(format!("/api/imports/sessions/{id}/preview"))
+        .acting_as(&admin)
+        .await;
+    assert!(
+        preview.json()["data"]["counts"]["template_rows"].as_i64() > Some(0),
+        "{}",
+        preview.text()
+    );
+    for status in ["all", "creates"] {
+        let rows = app
+            .get(format!(
+                "/api/imports/sessions/{id}/rows?status={status}&page=18446744073709551615"
+            ))
+            .acting_as(&admin)
+            .await;
+        rows.assert_ok();
+        assert_eq!(rows.json()["data"], json!([]), "{status}");
+    }
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn an_unknown_session_status_is_a_validation_error(app: Application) -> laravel::Result<()> {
+    let (_, admin) = team("Acme").await?;
+    let response = app
+        .get("/api/imports/sessions?status[]=mapped&status[]=bogus")
+        .header("Accept", "application/json")
+        .acting_as(&admin)
+        .await;
+    response.assert_status(422);
+    assert!(response.json()["errors"]["status.1"].is_array(), "{}", response.text());
+    app.get("/api/imports/sessions?status[]=mapped")
+        .acting_as(&admin)
+        .await
+        .assert_ok();
+    Ok(())
+}
+
+// The host gives the API a way to find the user (here a session, as the `web` group starts one).
+fn create_with_sessions() -> Application {
+    common::configure()
+        .with_middleware(|middleware, _| {
+            middleware.append(laravel::session::StartSession);
+        })
+        .create()
+}
+
+#[laravel::test(app = create_with_sessions)]
+async fn a_guest_is_unauthenticated(app: Application) -> laravel::Result<()> {
+    app.get("/api/imports/importers").await.assert_status(401);
+    app.post("/api/imports/importers/assets/sessions")
+        .attach("file", csv())
+        .await
+        .assert_status(401);
+    Ok(())
+}
+
+fn create_limited() -> Application {
+    common::configure().with_env("IMPORTS_UPLOAD_LIMIT", "1").create()
+}
+
+#[laravel::test(app = create_limited)]
+async fn the_upload_limit_comes_from_config(app: Application) -> laravel::Result<()> {
+    let (_, admin) = team("Acme").await?;
+    upload(&app, &admin).await;
+    app.post("/api/imports/importers/assets/sessions")
+        .attach("file", csv())
+        .acting_as(&admin)
+        .await
+        .assert_status(429);
+    Ok(())
+}
+
+fn create_unlimited() -> Application {
+    common::configure().with_env("IMPORTS_UPLOAD_LIMIT", "0").create()
+}
+
+#[laravel::test(app = create_unlimited)]
+async fn an_upload_limit_of_zero_never_throttles(app: Application) -> laravel::Result<()> {
+    let (_, admin) = team("Acme").await?;
+    for _ in 0..12 {
+        upload(&app, &admin).await;
+    }
+    Ok(())
+}

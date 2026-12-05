@@ -31,7 +31,7 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 #[derive(Clone, Default)]
 pub struct ImportsServiceProvider {
     definitions: Vec<Definition>,
-    api: Option<fn(&mut Router)>,
+    api: Option<fn(&mut Router, &str)>,
 }
 
 impl fmt::Debug for ImportsServiceProvider {
@@ -64,7 +64,7 @@ impl ImportsServiceProvider {
     /// [`http::routes`](crate::http::routes) instead.
     #[must_use]
     pub fn api<U: ApiUser>(mut self) -> Self {
-        self.api = Some(crate::http::routes::<U>);
+        self.api = Some(crate::http::mount::<U>);
         self
     }
 }
@@ -90,13 +90,11 @@ impl ServiceProvider for ImportsServiceProvider {
         if config.run_migrations {
             app.migrations().add(migrations());
         }
-        if let Some(routes) = self.api
+        if let Some(mount) = self.api
             && config.routes_enabled()
         {
             let prefix = format!("/{}", config.routes_prefix().trim_matches('/'));
-            app.routing().routes(move |route| {
-                route.prefix(&prefix).group(routes);
-            });
+            app.routing().routes(move |route| mount(route, &prefix));
         }
     }
 

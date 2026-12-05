@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
 use laravel::http::middleware::Throttle;
-use laravel::http::{Json, Request, Response, UploadedFile as Upload};
+use laravel::http::{Json, Middleware, Next, Request, Response, UploadedFile as Upload};
 use laravel::model::Model;
 use laravel::pagination::Paginator;
 use laravel::routing::{Params, Router};
@@ -65,25 +65,64 @@ pub trait ApiUser: Authenticatable + Model<Key: Into<RefKey> + Clone> {}
 
 impl<U: Authenticatable + Model<Key: Into<RefKey> + Clone>> ApiUser for U {}
 
+/// The upload throttle: `IMPORTS_UPLOAD_LIMIT` per minute per user (per IP without one), read
+/// per request (routes are collected before any configuration is current); `0` = no limit.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct UploadThrottle;
+
+impl Middleware for UploadThrottle {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        match u32::try_from(ImportsConfig::current().upload_limit.get()) {
+            Ok(limit) if limit > 0 => {
+                Throttle::per_minute(limit)
+                    .bucket("imports-upload")
+                    .handle(request, next)
+                    .await
+            }
+            _ => Ok(next.run(request).await),
+        }
+    }
+}
+
+/// Lets through only requests with an authenticated `U` (PHP's `auth` middleware on the
+/// auto-mounted routes): a guest gets `401`.
+pub(crate) struct RequireUser<U>(std::marker::PhantomData<fn() -> U>);
+
+impl<U> RequireUser<U> {
+    pub(crate) const fn new() -> Self {
+        Self(std::marker::PhantomData)
+    }
+}
+
+impl<U: ApiUser> Middleware for RequireUser<U> {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        if request.user::<U>().await?.is_none() {
+            return Ok(respond(401, &json!({ "message": "Unauthenticated." })));
+        }
+        Ok(next.run(request).await)
+    }
+}
+
+/// The auto-mounted API: `routes` under `prefix`, guests refused with `401`.
+pub(crate) fn mount<U: ApiUser>(route: &mut Router, prefix: &str) {
+    route
+        .prefix(prefix)
+        .middleware(RequireUser::<U>::new())
+        .group(routes::<U>);
+}
+
 /// Mounts the API's routes on `route` (no prefix, no middleware but the upload throttle).
 pub fn routes<U: ApiUser>(route: &mut Router) {
-    let limit = ImportsConfig::current().upload_limit.get();
     route.get("/importers", importers_index::<U>);
     route.get("/importers/{importer}/template", importers_template::<U>);
     route.get("/importers/{importer}/mappings", importers_mappings::<U>);
     route.delete("/importers/{importer}/mappings/{name}", importers_delete_mapping::<U>);
-    let store = route.post("/importers/{importer}/sessions", sessions_store::<U>);
-    if let Ok(limit) = u32::try_from(limit)
-        && limit > 0
-    {
-        store.middleware(Throttle::per_minute(limit).bucket("imports-upload"));
-    }
-    let files = route.post("/importers/{importer}/file-sessions", sessions_store_files::<U>);
-    if let Ok(limit) = u32::try_from(limit)
-        && limit > 0
-    {
-        files.middleware(Throttle::per_minute(limit).bucket("imports-upload"));
-    }
+    route
+        .post("/importers/{importer}/sessions", sessions_store::<U>)
+        .middleware(UploadThrottle);
+    route
+        .post("/importers/{importer}/file-sessions", sessions_store_files::<U>)
+        .middleware(UploadThrottle);
     route.get("/sessions", sessions_index::<U>);
     route.get("/sessions/{session}", sessions_show::<U>);
     route.patch("/sessions/{session}/source", sessions_source::<U>);
@@ -353,16 +392,32 @@ struct SessionsQuery {
     per_page: Option<u64>,
 }
 
+/// PHP's `status.*` → `Rule::enum(SessionStatus::class)`: an unknown status is a `422`.
+fn session_statuses(values: &[String]) -> Result<Vec<SessionStatus>, ImportsError> {
+    let mut statuses = Vec::with_capacity(values.len());
+    let mut errors: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (position, value) in values.iter().enumerate() {
+        match SessionStatus::from_value(value) {
+            Some(status) => statuses.push(status),
+            None => errors
+                .entry(format!("status.{position}"))
+                .or_default()
+                .push(format!("The selected status.{position} is invalid.")),
+        }
+    }
+    if errors.is_empty() {
+        Ok(statuses)
+    } else {
+        Err(invalid_input(errors))
+    }
+}
+
 async fn sessions_index<U: ApiUser>(request: Request) -> laravel::Result<Response> {
     guarded(
         async {
             let scope = scope::<U>(&request).await?;
             let query: SessionsQuery = request.query().await?;
-            let statuses: Vec<SessionStatus> = query
-                .status
-                .iter()
-                .filter_map(|status| SessionStatus::from_value(status))
-                .collect();
+            let statuses = session_statuses(&query.status)?;
             let page = scope
                 .imports
                 .sessions(query.importer.as_deref(), &statuses)
@@ -478,7 +533,7 @@ fn php_int_key(key: &str) -> Option<usize> {
     if canonical { key.parse().ok() } else { None }
 }
 
-fn mapping_errors(errors: BTreeMap<String, Vec<String>>) -> ImportsError {
+fn invalid_input(errors: BTreeMap<String, Vec<String>>) -> ImportsError {
     let mut invalid = laravel::validation::InvalidInput::new();
     for (field, messages) in errors {
         for message in messages {
@@ -495,7 +550,7 @@ fn mapping_errors(errors: BTreeMap<String, Vec<String>>) -> ImportsError {
 fn map_input(input: MapInput) -> Result<MappingInput, ImportsError> {
     let mut errors: BTreeMap<String, Vec<String>> = BTreeMap::new();
     if let Some(columns) = input.columns {
-        let mut by_index = Vec::new();
+        let mut by_index: BTreeMap<usize, String> = BTreeMap::new();
         for (position, pair) in columns.iter().enumerate() {
             let column = match pair.get("column") {
                 Some(Value::Number(number)) => number.as_u64(),
@@ -513,10 +568,7 @@ fn map_input(input: MapInput) -> Result<MappingInput, ImportsError> {
                                     "The columns.{position}.field field must not be greater than 64 characters."
                                 ));
                         } else if !field.is_empty() {
-                            by_index.retain(|(index, _): &(usize, String)| {
-                                *index != usize::try_from(column).unwrap_or(usize::MAX)
-                            });
-                            by_index.push((usize::try_from(column).unwrap_or(usize::MAX), field.clone()));
+                            by_index.insert(usize::try_from(column).unwrap_or(usize::MAX), field.clone());
                         }
                     }
                 }
@@ -527,10 +579,9 @@ fn map_input(input: MapInput) -> Result<MappingInput, ImportsError> {
             }
         }
         if !errors.is_empty() {
-            return Err(mapping_errors(errors));
+            return Err(invalid_input(errors));
         }
-        by_index.sort_by_key(|(index, _)| *index);
-        return Ok(MappingInput::Columns(ColumnMapping(by_index)));
+        return Ok(MappingInput::Columns(ColumnMapping(by_index.into_iter().collect())));
     }
     let mut pairs = Vec::new();
     for (column, field) in input.mapping.unwrap_or_default() {
@@ -548,7 +599,7 @@ fn map_input(input: MapInput) -> Result<MappingInput, ImportsError> {
         pairs.push((key, field));
     }
     if !errors.is_empty() {
-        return Err(mapping_errors(errors));
+        return Err(invalid_input(errors));
     }
     Ok(MappingInput::Headers(pairs))
 }
@@ -848,7 +899,34 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::php_int_key;
+    use super::{MapInput, MappingInput, map_input, php_int_key};
+    use serde_json::json;
+
+    #[test]
+    fn column_pairs_are_mapped_in_linear_time() {
+        // 60,000 distinct columns: a scan per pair is ~1.8G comparisons.
+        let columns: Vec<serde_json::Value> = (0..60_000)
+            .rev()
+            .map(|column| json!({"column": column, "field": format!("f{column}")}))
+            .chain(std::iter::once(json!({"column": 7, "field": "last"})))
+            .collect();
+        let started = std::time::Instant::now();
+        let mapped = map_input(MapInput {
+            mapping: None,
+            columns: Some(columns),
+        });
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(15),
+            "{:?}",
+            started.elapsed()
+        );
+        let Ok(MappingInput::Columns(mapping)) = mapped else {
+            panic!("not columns");
+        };
+        assert_eq!(mapping.0.len(), 60_000);
+        assert_eq!(mapping.0.get(7), Some(&(7, "last".to_owned())));
+        assert_eq!(mapping.0.first(), Some(&(0, "f0".to_owned())));
+    }
 
     #[test]
     fn integer_keys_follow_php_arrays() {

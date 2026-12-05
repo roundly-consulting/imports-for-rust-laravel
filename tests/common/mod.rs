@@ -45,6 +45,33 @@ pub struct User {
     pub updated_at: Option<Timestamp>,
 }
 
+/// The session guard's users, so a guest request resolves to no user (the API's 401).
+pub struct TestUsers;
+
+impl laravel::auth::UserProvider for TestUsers {
+    type User = User;
+
+    async fn find(&self, id: &i64) -> laravel::Result<Option<User>> {
+        User::query().find(*id).await
+    }
+
+    fn find_for_login(&self, _login: &str) -> impl Future<Output = laravel::Result<Option<User>>> + Send {
+        std::future::ready(Ok(None))
+    }
+
+    fn update_password(
+        &self,
+        _user: &User,
+        _password: &PasswordHash,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        std::future::ready(Ok(()))
+    }
+
+    fn update_remember_token(&self, _user: &User, _token: &str) -> impl Future<Output = laravel::Result<()>> + Send {
+        std::future::ready(Ok(()))
+    }
+}
+
 impl Authenticatable for User {
     type Id = i64;
 
@@ -535,6 +562,10 @@ pub fn configure_with(provider: ImportsServiceProvider) -> ApplicationBuilder {
         })
         .with_services(|app| {
             app.instance_as(std::sync::Arc::new(TeamOwner) as std::sync::Arc<dyn ResolvesImportOwner>);
+            app.instance(TestUsers);
+        })
+        .with_auth(|auth, _| {
+            auth.session::<TestUsers>();
         })
         .with_envs(database())
         .with_env("QUEUE_CONNECTION", "sync")
