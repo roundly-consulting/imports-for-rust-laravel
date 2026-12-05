@@ -376,7 +376,7 @@ values!(RejectionReason, "rejection_reason" {
 });
 
 /// What undo did with one record.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 #[allow(missing_docs)]
 pub enum RollbackOutcome {

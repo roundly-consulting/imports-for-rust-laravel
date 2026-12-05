@@ -10,8 +10,8 @@ mod guard;
 mod reader;
 mod writer;
 
-pub(crate) use guard::{ArchiveEntry, ArchiveLimits, EntryName, extract, inspect_archive, inspect_workbook, printable};
-pub(crate) use reader::{ByteBudget, Entry, EntryReader, ZipArchive};
+pub(crate) use guard::{ArchiveEntry, ArchiveLimits, EntryName, extract, inspect_archive, inspect_workbook};
+pub(crate) use reader::{ByteBudget, EntryReader, ZipArchive};
 pub(crate) use writer::ZipWriter;
 
 /// The CRC-32 ZIP uses.

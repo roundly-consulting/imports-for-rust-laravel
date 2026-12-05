@@ -6,5 +6,4 @@ pub(crate) mod support;
 mod writer;
 
 pub use support::{CellReference, SerialDate};
-pub(crate) use writer::clean;
 pub use writer::{CellValue, ColumnFormat, InputMessage, SheetLayout, XlsxWriter};

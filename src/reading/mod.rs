@@ -17,6 +17,9 @@ use crate::xlsx::reader::{XlsxReader, XlsxRows};
 use crate::xlsx::support::CellReference;
 use crate::zip::ZipArchive;
 
+/// A data row as read: its 1-based row number and its cells (`None` = empty).
+pub type NumberedRow = (u64, Vec<Option<Cell>>);
+
 /// One non-empty cell as the reader found it: the type the file declared and the raw value — a
 /// number stays the numeric string the file had, so no precision is lost. Empty cells are `None`.
 #[derive(Debug, Clone, PartialEq)]
@@ -220,7 +223,7 @@ fn kilobytes(bytes: u64) -> String {
     let digits = kilobytes.to_string();
     let mut out = String::new();
     for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index) % 3 == 0 {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
             out.push(' ');
         }
         out.push(digit);
@@ -394,7 +397,7 @@ impl SpreadsheetFile {
     /// The worksheets (XLSX).
     #[must_use]
     pub fn sheets(&self) -> Vec<SheetInfo> {
-        self.xlsx.as_ref().map(XlsxReader::sheets).unwrap_or_default()
+        self.xlsx.as_ref().map_or_default(XlsxReader::sheets)
     }
 
     /// Whether date serials count from 1904 (XLSX only).
@@ -434,17 +437,16 @@ impl SpreadsheetFile {
     }
 
     fn source(&mut self, start: Option<(u64, u64)>) -> Result<Source<'_>, ImportsError> {
-        match &mut self.xlsx {
-            Some(xlsx) => Ok(Source::Xlsx(xlsx.rows()?)),
-            None => {
-                let reader = CsvReader::open(
-                    &self.path,
-                    self.delimiter,
-                    self.options.limits.columns,
-                    self.options.unescape_formula_prefix,
-                )?;
-                Ok(Source::Csv(reader.rows(start)?))
-            }
+        if let Some(xlsx) = &mut self.xlsx {
+            Ok(Source::Xlsx(xlsx.rows()?))
+        } else {
+            let reader = CsvReader::open(
+                &self.path,
+                self.delimiter,
+                self.options.limits.columns,
+                self.options.unescape_formula_prefix,
+            )?;
+            Ok(Source::Csv(reader.rows(start)?))
         }
     }
 
@@ -558,7 +560,7 @@ enum Source<'a> {
 }
 
 impl Source<'_> {
-    fn next_row(&mut self) -> Result<Option<(u64, Vec<Option<Cell>>)>, FileRejection> {
+    fn next_row(&mut self) -> Result<Option<NumberedRow>, FileRejection> {
         match self {
             Self::Csv(rows) => rows.next_row(),
             Self::Xlsx(rows) => rows.next_row(),
@@ -580,7 +582,7 @@ impl Rows<'_> {
     /// # Errors
     ///
     /// [`ImportsError::FileRejected`] when the file breaks a limit or is malformed.
-    pub fn next_row(&mut self) -> Result<Option<(u64, Vec<Option<Cell>>)>, ImportsError> {
+    pub fn next_row(&mut self) -> Result<Option<NumberedRow>, ImportsError> {
         while let Some((number, cells)) = self.source.next_row()? {
             if number <= self.header_row {
                 continue;
@@ -605,7 +607,7 @@ impl Rows<'_> {
 }
 
 impl Iterator for Rows<'_> {
-    type Item = Result<(u64, Vec<Option<Cell>>), ImportsError>;
+    type Item = Result<NumberedRow, ImportsError>;
 
     fn next(&mut self) -> Option<Self::Item> {
         self.next_row().transpose()

@@ -63,7 +63,7 @@ impl Element {
                         .is_some_and(|namespace| namespace.ends_with(namespace_suffix))
             })
             .map(|attribute| attribute.value.as_str())
-            .last()
+            .next_back()
     }
 }
 
@@ -124,11 +124,6 @@ impl<R: BufRead> XmlReader<R> {
             started: false,
             peeked: None,
         }
-    }
-
-    /// The current depth (open elements).
-    pub(crate) fn depth(&self) -> usize {
-        self.stack.len()
     }
 
     fn peek(&mut self) -> Result<Option<u8>, XmlError> {
@@ -547,7 +542,7 @@ impl<R: BufRead> XmlReader<R> {
     }
 
     /// The text inside the element just started (non-empty), consuming through its end tag:
-    /// XMLReader's `readString()`.
+    /// `XMLReader`'s `readString()`.
     pub(crate) fn read_string(&mut self) -> Result<String, XmlError> {
         let depth = self.stack.len();
         let mut text = String::new();

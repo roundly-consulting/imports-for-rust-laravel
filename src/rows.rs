@@ -283,8 +283,7 @@ impl ImportFile {
     pub fn new(index: u64, name: &str, disk: &str, stored_path: &str, size: u64, sha256: &str) -> Self {
         let extension = name
             .rsplit_once('.')
-            .map(|(_, extension)| extension.to_lowercase())
-            .unwrap_or_default();
+            .map_or_default(|(_, extension)| extension.to_lowercase());
         Self {
             index,
             name: name.to_owned(),

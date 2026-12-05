@@ -4560,6 +4560,10 @@ name = "certificates-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "comments-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "connections-for-rust-laravel"
 version = "0.1.0"
 
@@ -4581,6 +4585,10 @@ version = "0.1.0"
 
 [[patch.unused]]
 name = "enums-for-rust-laravel-macros"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "forms-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]

@@ -32,3 +32,12 @@ pub(crate) fn lock_key(importer: &str, owner: &ModelRef) -> String {
         key_string(&owner.id)
     ))
 }
+
+/// The hex SHA-256 of a local file, read in chunks.
+pub(crate) async fn file(path: &std::path::Path) -> Result<String, crate::error::ImportsError> {
+    crypto()
+        .digest(HashAlgorithm::Sha256)
+        .file(path, None)
+        .await
+        .map_err(|_| crate::error::FileRejection::new(crate::enums::RejectionReason::Unreadable).into())
+}

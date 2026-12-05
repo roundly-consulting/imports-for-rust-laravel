@@ -144,6 +144,8 @@ fn decode_name(raw: &[u8]) -> String {
 impl ZipArchive {
     /// Opens the archive read-only with the consistency check: no central directory at all is
     /// `on_failure`; a directory that disagrees with the file is `zip_inconsistent`.
+    // One flow, step for step the PHP twin's; split up, it reads worse.
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn open(path: &Path, on_failure: RejectionReason) -> Result<Self, FileRejection> {
         let inconsistent = || FileRejection::new(RejectionReason::ZipInconsistent);
         let mut file = File::open(path).map_err(|_| FileRejection::new(RejectionReason::Unreadable))?;
@@ -362,6 +364,7 @@ impl ZipArchive {
     }
 
     /// The whole entry, when it is at most `max` bytes (else `None`).
+    #[cfg(test)]
     pub(crate) fn read_to_vec(&self, entry: &Entry, max: u64) -> io::Result<Option<Vec<u8>>> {
         let mut reader = self.reader(entry, None)?;
         let mut buffer = Vec::new();

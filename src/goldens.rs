@@ -703,3 +703,118 @@ fn the_cell_normaliser_matches_the_contract() {
     }
     assert!(checked > 700, "only {checked} entries");
 }
+
+/// The PHP workbench's `assets` and `people` importer fields (templates only need fields).
+pub(crate) fn workbench_fields(importer: &str) -> (crate::definition::Label, Vec<crate::definition::Field>) {
+    use crate::definition::{Field, ImportTarget, Label, Ownership};
+    if importer == "assets" {
+        let vendors = ImportTarget::table("vendors", "vendor");
+        let users = ImportTarget::table("users", "user");
+        return (
+            Label::from([("en", "Assets"), ("sk", "Majetok")]),
+            vec![
+                Field::text("asset_tag")
+                    .label([("en", "Asset tag"), ("sk", "Inventárne číslo")])
+                    .aliases(["tag", "inventory no"])
+                    .example("AST-0042"),
+                Field::text("serial_number")
+                    .label([("en", "Serial number"), ("sk", "Sériové číslo")])
+                    .example("SN-99812"),
+                Field::text("name")
+                    .label([("en", "Name"), ("sk", "Názov")])
+                    .required()
+                    .max(120.0)
+                    .example("ThinkPad T14"),
+                Field::choice("status")
+                    .label([("en", "Status"), ("sk", "Stav")])
+                    .options([
+                        ("active", Label::from([("en", "Active"), ("sk", "Aktívny")])),
+                        ("retired", Label::from([("en", "Retired"), ("sk", "Vyradený")])),
+                        ("repair", Label::from([("en", "In repair"), ("sk", "V oprave")])),
+                    ])
+                    .default("active"),
+                Field::date("purchased_on")
+                    .label([("en", "Purchased on"), ("sk", "Dátum nákupu")])
+                    .example("2026-01-15"),
+                Field::decimal("price", 2)
+                    .label([("en", "Price"), ("sk", "Cena")])
+                    .example("1299.00"),
+                Field::boolean("insured").label([("en", "Insured"), ("sk", "Poistený")]),
+                Field::reference("vendor")
+                    .label([("en", "Vendor"), ("sk", "Dodávateľ")])
+                    .to(vendors)
+                    .by(["vat_id", "name"]),
+                Field::reference("assignee")
+                    .label([("en", "Assignee"), ("sk", "Používateľ")])
+                    .to(users)
+                    .by(["email"])
+                    .case_insensitive()
+                    .owned_by(Ownership::using(|team| {
+                        laravel::db::col("team_id").eq(crate::definition::target::bind_key(&team.id))
+                    })),
+            ],
+        );
+    }
+    (
+        Label::from("People"),
+        vec![
+            Field::email("email")
+                .label([("en", "Email"), ("sk", "E-mail")])
+                .required()
+                .example("jane@example.com"),
+            Field::text("first_name")
+                .label([("en", "First name"), ("sk", "Meno")])
+                .example("Jane"),
+            Field::text("last_name")
+                .label([("en", "Last name"), ("sk", "Priezvisko")])
+                .example("Doe"),
+            Field::choice("role")
+                .label([("en", "Role"), ("sk", "Rola")])
+                .options([
+                    ("admin", Label::from([("en", "Administrator"), ("sk", "Administrátor")])),
+                    ("member", Label::from([("en", "Member"), ("sk", "Člen")])),
+                    ("viewer", Label::from([("en", "Viewer"), ("sk", "Pozorovateľ")])),
+                ])
+                .default("member"),
+        ],
+    )
+}
+
+#[test]
+fn the_templates_match_the_contract() {
+    use crate::enums::TemplateFormat;
+    use crate::templates::{TemplateSource, build, fields};
+
+    register_translations();
+    let expected = golden("templates.json");
+    let config = crate::config::ImportsConfig::defaults();
+    for importer in ["assets", "people"] {
+        let (label, all) = workbench_fields(importer);
+        for locale in ["en", "sk"] {
+            for format in [TemplateFormat::Csv, TemplateFormat::Xlsx] {
+                let source = TemplateSource {
+                    key: importer,
+                    label: &label,
+                    fields: fields(&all),
+                    rows: 10_000,
+                };
+                let template = build(&source, format, locale, &config).unwrap_or_else(|error| panic!("{error}"));
+                let key = format!("{importer}.{locale}.{}", format.as_str());
+                assert_eq!(
+                    Some(template.filename.as_str()),
+                    expected[&key]["filename"].as_str(),
+                    "{key}"
+                );
+                let path = template
+                    .to_temporary_file(None)
+                    .unwrap_or_else(|error| panic!("{error}"));
+                let actual = match format {
+                    TemplateFormat::Csv => Value::String(base64(&std::fs::read(&path).unwrap_or_default())),
+                    TemplateFormat::Xlsx => parts(&path),
+                };
+                let _ = std::fs::remove_file(&path);
+                assert_eq!(actual, expected[&key]["content"], "{key}");
+            }
+        }
+    }
+}

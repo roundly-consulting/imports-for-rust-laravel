@@ -18,12 +18,16 @@ pub type Normalizer = Arc<dyn Fn(Option<Cell>, Option<&Cell>) -> Option<Cell> + 
 ///
 /// Every builder method returns a changed copy.
 #[derive(Clone)]
+// `field_type` mirrors PHP's `Field::$type` (`type` is a keyword).
+#[allow(clippy::struct_field_names)]
 pub struct Field {
     pub(crate) name: String,
     pub(crate) field_type: FieldType,
     pub(crate) label: Option<Label>,
     pub(crate) help: Option<Label>,
     pub(crate) required: bool,
+    // Unset, set to blank (`None`), or set to a value: three states, like PHP's `default`.
+    #[allow(clippy::option_option)]
     pub(crate) default: Option<Option<FieldValue>>,
     pub(crate) example: Option<FieldValue>,
     pub(crate) aliases: Vec<(String, Vec<String>)>,

@@ -202,8 +202,6 @@ pub(crate) struct ArchiveEntry {
     pub(crate) index: usize,
     pub(crate) name: String,
     pub(crate) raw_name: Vec<u8>,
-    pub(crate) size: u64,
-    pub(crate) compressed_size: u64,
 }
 
 /// The caps an uploaded archive is checked against.
@@ -270,8 +268,6 @@ pub(crate) fn inspect_archive(zip: &ZipArchive, limits: &ArchiveLimits) -> Resul
             index: entry.index,
             name: entry.name.clone(),
             raw_name: entry.raw_name.clone(),
-            size: entry.size,
-            compressed_size: entry.compressed_size,
         });
     }
     if total > limits.ratio_min_size && total / compressed_total.max(1) > limits.max_ratio {
@@ -321,7 +317,9 @@ pub(crate) fn extract(
 
 /// Whether an I/O error is a crossed byte budget.
 pub(crate) fn is_budget(error: &io::Error) -> bool {
-    error.get_ref().is_some_and(|inner| inner.is::<BudgetExceeded>())
+    error
+        .get_ref()
+        .is_some_and(|inner| inner.downcast_ref::<BudgetExceeded>().is_some())
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@
 use jiff::ZonedDateTime;
 use jiff::civil::{Date, DateTime, Time};
 use jiff::tz::TimeZone;
+use std::fmt::Write as _;
 
 const DAYS: [&str; 7] = [
     "Monday",
@@ -74,33 +75,47 @@ fn format_with(date: DateTime, timestamp: Option<i64>, zone: &str, format: &str)
     let month = usize::try_from(date.month() - 1).unwrap_or(0);
     while let Some(letter) = characters.next() {
         match letter {
-            'd' => out.push_str(&format!("{:02}", date.day())),
+            'd' => {
+                let _ = write!(out, "{:02}", date.day());
+            }
             'D' => out.push_str(&DAYS[weekday][..3]),
             'j' => out.push_str(&date.day().to_string()),
             'l' => out.push_str(DAYS[weekday]),
             'N' => out.push_str(&(weekday + 1).to_string()),
             'w' => out.push_str(&((weekday + 1) % 7).to_string()),
-            'm' => out.push_str(&format!("{:02}", date.month())),
+            'm' => {
+                let _ = write!(out, "{:02}", date.month());
+            }
             'M' => out.push_str(&MONTHS[month][..3]),
             'F' => out.push_str(MONTHS[month]),
             'n' => out.push_str(&date.month().to_string()),
             'Y' => {
                 let year = date.year();
                 if year < 0 {
-                    out.push_str(&format!("-{:04}", -i32::from(year)));
+                    let _ = write!(out, "-{:04}", -i32::from(year));
                 } else {
-                    out.push_str(&format!("{year:04}"));
+                    let _ = write!(out, "{year:04}");
                 }
             }
-            'y' => out.push_str(&format!("{:02}", date.year().rem_euclid(100))),
+            'y' => {
+                let _ = write!(out, "{:02}", date.year().rem_euclid(100));
+            }
             'a' => out.push_str(if hour < 12 { "am" } else { "pm" }),
             'A' => out.push_str(if hour < 12 { "AM" } else { "PM" }),
             'g' => out.push_str(&twelve.to_string()),
             'G' => out.push_str(&hour.to_string()),
-            'h' => out.push_str(&format!("{twelve:02}")),
-            'H' => out.push_str(&format!("{hour:02}")),
-            'i' => out.push_str(&format!("{:02}", date.minute())),
-            's' => out.push_str(&format!("{:02}", date.second())),
+            'h' => {
+                let _ = write!(out, "{twelve:02}");
+            }
+            'H' => {
+                let _ = write!(out, "{hour:02}");
+            }
+            'i' => {
+                let _ = write!(out, "{:02}", date.minute());
+            }
+            's' => {
+                let _ = write!(out, "{:02}", date.second());
+            }
             'U' => out.push_str(
                 &timestamp
                     .unwrap_or_else(|| {

@@ -13,7 +13,7 @@ use jiff::tz::TimeZone;
 
 use crate::enums::RejectionReason;
 use crate::error::{FileRejection, ImportsError};
-use crate::reading::{Cell, ReadOptions, SheetInfo, SheetSelector};
+use crate::reading::{Cell, NumberedRow, ReadOptions, SheetInfo, SheetSelector};
 use crate::values::numbers::{is_numeric, php_trim};
 use crate::xlsx::support::{CellReference, NumberFormat, SerialDate};
 use crate::xml::{Element, Event, XmlError, XmlReader};
@@ -109,7 +109,9 @@ impl Package {
         if exceeded {
             FileRejection::new(RejectionReason::ZipTooLarge)
         } else {
-            let _ = error;
+            if let XmlError::Io(io) = error {
+                tracing::debug!(error = %io, "imports: an xlsx part could not be read");
+            }
             malformed()
         }
     }
@@ -427,20 +429,17 @@ impl Spool {
     }
 
     fn read(&mut self, offset: u64, length: usize) -> std::io::Result<Vec<u8>> {
-        match &mut self.file {
-            Some((file, _)) => {
-                file.seek(SeekFrom::Start(offset))?;
-                let mut buffer = vec![0_u8; length];
-                file.read_exact(&mut buffer)?;
-                Ok(buffer)
-            }
-            None => {
-                let start = usize::try_from(offset).map_err(std::io::Error::other)?;
-                self.memory
-                    .get(start..start + length)
-                    .map(<[u8]>::to_vec)
-                    .ok_or_else(|| std::io::Error::other("spool"))
-            }
+        if let Some((file, _)) = &mut self.file {
+            file.seek(SeekFrom::Start(offset))?;
+            let mut buffer = vec![0_u8; length];
+            file.read_exact(&mut buffer)?;
+            Ok(buffer)
+        } else {
+            let start = usize::try_from(offset).map_err(std::io::Error::other)?;
+            self.memory
+                .get(start..start + length)
+                .map(<[u8]>::to_vec)
+                .ok_or_else(|| std::io::Error::other("spool"))
         }
     }
 }
@@ -679,7 +678,7 @@ pub(crate) struct XlsxRows<'a> {
 }
 
 impl XlsxRows<'_> {
-    pub(crate) fn next_row(&mut self) -> Result<Option<(u64, Vec<Option<Cell>>)>, FileRejection> {
+    pub(crate) fn next_row(&mut self) -> Result<Option<NumberedRow>, FileRejection> {
         while let Some(event) = self.owner.package.read(&mut self.reader)? {
             let Event::Start(element) = event else {
                 continue;

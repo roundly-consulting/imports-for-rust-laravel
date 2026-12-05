@@ -41,7 +41,7 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
-tokio = { version = "1", features = ["rt", "fs", "time", "sync"] }
+tokio = { version = "1", features = ["rt", "fs", "io-util", "time", "sync"] }
 tracing = "0.1"
 
 [dev-dependencies]

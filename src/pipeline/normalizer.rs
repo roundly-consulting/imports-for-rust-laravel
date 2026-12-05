@@ -44,10 +44,6 @@ impl Coerced {
                 .collect(),
         }
     }
-
-    pub(crate) const fn failed(&self) -> bool {
-        self.error.is_some()
-    }
 }
 
 /// The lower-cased words a boolean cell may hold, from every shipped and header locale.
@@ -347,9 +343,8 @@ impl CellNormalizer {
                 ),
             )]
         };
-        let text = match value {
-            Cell::Text(text) | Cell::Number(text) => text,
-            _ => return Coerced::error("invalid_choice", values()),
+        let (Cell::Text(text) | Cell::Number(text)) = value else {
+            return Coerced::error("invalid_choice", values());
         };
         // The value as typed first (`01`, `1.50` are codes), then as a number (`1.0` from a number cell).
         let raw = text.to_lowercase();

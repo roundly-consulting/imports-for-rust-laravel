@@ -212,14 +212,6 @@ impl Rule {
             Self::Unsupported(_) => "invalid",
         }
     }
-
-    /// Whether the rule is a database presence rule (`exists`, `unique`).
-    pub(crate) fn is_presence(&self) -> bool {
-        matches!(self, Self::Unsupported(rule) if {
-            let lower = rule.to_ascii_lowercase();
-            lower == "exists" || lower == "unique" || lower.starts_with("exists:") || lower.starts_with("unique:")
-        })
-    }
 }
 
 impl From<&str> for Rule {
@@ -308,6 +300,8 @@ enum Failure {
     Message(String),
 }
 
+// One flow, step for step the PHP twin's; split up, it reads worse.
+#[allow(clippy::too_many_lines)]
 fn failure(rule: &Rule, value: &FieldValue, measure: Measure) -> Option<Failure> {
     let text = value.as_text();
     let none = || Some(Failure::Rule(Vec::new()));
@@ -338,7 +332,7 @@ fn failure(rule: &Rule, value: &FieldValue, measure: Measure) -> Option<Failure>
             _ => false,
         }),
         Rule::Max(max) => {
-            let ok = size(value, measure).is_some_and(|size| size <= numbers::to_float(max));
+            let ok = size(value, measure) <= numbers::to_float(max);
             if ok {
                 None
             } else {
@@ -346,7 +340,7 @@ fn failure(rule: &Rule, value: &FieldValue, measure: Measure) -> Option<Failure>
             }
         }
         Rule::Min(min) => {
-            let ok = size(value, measure).is_some_and(|size| size >= numbers::to_float(min));
+            let ok = size(value, measure) >= numbers::to_float(min);
             if ok {
                 None
             } else {
@@ -354,7 +348,7 @@ fn failure(rule: &Rule, value: &FieldValue, measure: Measure) -> Option<Failure>
             }
         }
         Rule::Size(expected) => {
-            let ok = size(value, measure).is_some_and(|size| (size - numbers::to_float(expected)).abs() < f64::EPSILON);
+            let ok = (size(value, measure) - numbers::to_float(expected)).abs() < f64::EPSILON;
             if ok {
                 None
             } else {
@@ -362,16 +356,16 @@ fn failure(rule: &Rule, value: &FieldValue, measure: Measure) -> Option<Failure>
             }
         }
         Rule::Between(low, high) => {
-            let ok = size(value, measure)
-                .is_some_and(|size| size >= numbers::to_float(low) && size <= numbers::to_float(high));
+            let size = size(value, measure);
+            let ok = size >= numbers::to_float(low) && size <= numbers::to_float(high);
             if ok {
                 None
             } else {
                 Some(Failure::Rule(vec![("min", low.clone()), ("max", high.clone())]))
             }
         }
-        Rule::In(list) => passes(list.iter().any(|allowed| *allowed == text)),
-        Rule::NotIn(list) => passes(!list.iter().any(|denied| *denied == text)),
+        Rule::In(list) => passes(list.contains(&text)),
+        Rule::NotIn(list) => passes(!list.contains(&text)),
         Rule::Regex(pattern) => passes(scalar(value) && pattern.is_match(&text)),
         Rule::NotRegex(pattern) => passes(scalar(value) && !pattern.is_match(&text)),
         Rule::Alpha => passes(scalar(value) && !text.is_empty() && text.chars().all(char::is_alphabetic)),
@@ -457,20 +451,16 @@ fn is_php_int(text: &str) -> bool {
         && trimmed.parse::<i64>().is_ok()
 }
 
-fn size(value: &FieldValue, measure: Measure) -> Option<f64> {
+// Sizes compare as floats, as PHP compares them; a character count fits easily.
+#[allow(clippy::cast_precision_loss)]
+fn size(value: &FieldValue, measure: Measure) -> f64 {
     match (measure, value) {
-        (Measure::Numeric, FieldValue::Int(number)) => {
-            #[allow(clippy::cast_precision_loss)] // a size comparison, as PHP compares floats
-            Some(*number as f64)
-        }
-        (Measure::Numeric, FieldValue::Float(number)) => Some(*number),
+        (Measure::Numeric, FieldValue::Int(number)) => *number as f64,
+        (Measure::Numeric, FieldValue::Float(number)) => *number,
         (Measure::Numeric, FieldValue::Text(text) | FieldValue::Decimal(text)) if numbers::is_numeric(text) => {
-            Some(numbers::to_float(text))
+            numbers::to_float(text)
         }
-        _ => {
-            #[allow(clippy::cast_precision_loss)] // a character count
-            Some(value.as_text().chars().count() as f64)
-        }
+        _ => value.as_text().chars().count() as f64,
     }
 }
 
@@ -668,7 +658,6 @@ mod tests {
             Some("email".into())
         );
         assert!(matches!(Rule::parse("exists:users,id"), Rule::Unsupported(_)));
-        assert!(Rule::parse("unique:users").is_presence());
         assert!(matches!(Rule::parse("after:today"), Rule::Unsupported(_)));
     }
 

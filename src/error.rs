@@ -294,6 +294,29 @@ impl From<laravel::Error> for ImportsError {
 }
 
 impl ImportsError {
+    /// The HTTP status the error answers with (the `#[status]` of its variant).
+    #[must_use]
+    pub fn http_status(&self) -> u16 {
+        match self {
+            Self::SessionNotFound | Self::BatchNotFound | Self::UnknownImporter { .. } => 404,
+            Self::Unauthorized { .. } => 403,
+            Self::AlreadyRunning { .. } | Self::State(_) | Self::UndoWindowClosed | Self::UniqueViolation(_) => 409,
+            Self::FileRejected(_)
+            | Self::ModeNotSupported { .. }
+            | Self::Row(_)
+            | Self::InvalidMapping { .. }
+            | Self::InvalidSavedMapping(_)
+            | Self::SheetNotFound { .. }
+            | Self::TooManySavedMappings { .. }
+            | Self::SavedMappingsTooLarge => 422,
+            Self::InvalidImporter { .. }
+            | Self::InvalidConfiguration(_)
+            | Self::Unscoped { .. }
+            | Self::Framework(_)
+            | Self::Io(_) => 500,
+        }
+    }
+
     /// `InvalidImportsConfigurationException::invalidValue()`.
     #[must_use]
     pub fn invalid_value(key: &str, expected: &str) -> Self {

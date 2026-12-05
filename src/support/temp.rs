@@ -43,6 +43,27 @@ fn create_private(path: &Path, recursive: bool) -> io::Result<()> {
     }
 }
 
+/// An operation directory removed when dropped.
+#[derive(Debug)]
+pub(crate) struct TempDir(PathBuf);
+
+impl TempDir {
+    /// A new one.
+    pub(crate) fn new() -> io::Result<Self> {
+        directory().map(Self)
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        remove(&self.0);
+    }
+}
+
 /// Removes an operation directory and everything in it (symlinks are removed, never followed).
 pub(crate) fn remove(directory: &Path) {
     if fs::symlink_metadata(directory).is_ok_and(|meta| meta.is_dir()) {

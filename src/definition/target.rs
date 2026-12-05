@@ -239,20 +239,6 @@ fn read(row: &AnyRow, index: usize) -> Value {
     Value::Null
 }
 
-/// A JSON value bound to a query: numbers and booleans typed, text as text.
-pub(crate) fn bind(value: &Value) -> Expr {
-    match value {
-        Value::Null => Option::<String>::None.into_expr(),
-        Value::Bool(flag) => flag.into_expr(),
-        Value::Number(number) => match number.as_i64() {
-            Some(int) => int.into_expr(),
-            None => number.as_f64().unwrap_or_default().into_expr(),
-        },
-        Value::String(text) => text.clone().into_expr(),
-        other => other.clone().into_expr(),
-    }
-}
-
 /// A key bound to a query: an integer as an integer.
 pub(crate) fn bind_key(key: &RefKey) -> Expr {
     match key {

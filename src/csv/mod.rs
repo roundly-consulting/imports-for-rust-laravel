@@ -1,7 +1,7 @@
 //! CSV: the streaming reader (PHP's `fgetcsv` semantics), the formula-safe writer, the delimiter
 //! sniffer and the UTF-8 guard.
 
-mod fgetcsv;
+pub(crate) mod fgetcsv;
 
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::enums::RejectionReason;
 use crate::error::FileRejection;
-use crate::reading::Cell;
+use crate::reading::{Cell, NumberedRow};
 
 pub(crate) use fgetcsv::Records;
 
@@ -140,7 +140,7 @@ impl CsvRows {
         self.last_offset
     }
 
-    pub(crate) fn next_row(&mut self) -> Result<Option<(u64, Vec<Option<Cell>>)>, FileRejection> {
+    pub(crate) fn next_row(&mut self) -> Result<Option<NumberedRow>, FileRejection> {
         loop {
             let offset = self.records.offset();
             let Some(record) = self.records.next_record().map_err(unreadable)? else {
@@ -375,13 +375,18 @@ pub(crate) fn check_encoding(path: &Path) -> Result<bool, FileRejection> {
         }
         if let Err(error) = std::str::from_utf8(&data) {
             let offset = error.valid_up_to();
+            // A line count, done once per block; no byte-counting crate is in the dependency tree.
+            #[allow(clippy::naive_bytecount)]
             let line = lines + data[..offset].iter().filter(|byte| **byte == b'\n').count() + 1;
             return Err(FileRejection::with(
                 RejectionReason::NotUtf8,
                 &[("line", &line), ("guess", &guess(&data))],
             ));
         }
-        lines += data.iter().filter(|byte| **byte == b'\n').count();
+        #[allow(clippy::naive_bytecount)]
+        {
+            lines += data.iter().filter(|byte| **byte == b'\n').count();
+        }
     }
     if !carry.is_empty() && std::str::from_utf8(&carry).is_err() {
         return Err(FileRejection::with(

@@ -4,6 +4,7 @@
 //! the same calls.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{self, BufWriter, Cursor};
 use std::path::{Path, PathBuf};
@@ -569,7 +570,10 @@ impl XlsxWriter {
     fn content_types(&self) -> String {
         let mut sheets = String::new();
         for position in 1..=self.sheets.len() {
-            sheets.push_str(&format!("<Override PartName=\"/xl/worksheets/sheet{position}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"));
+            let _ = write!(
+                sheets,
+                "<Override PartName=\"/xl/worksheets/sheet{position}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"
+            );
         }
         let shared = if self.shared_strings {
             "<Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/>"
@@ -629,17 +633,22 @@ impl XlsxWriter {
         let mut relationships = String::new();
         let count = self.sheets.len();
         for position in 1..=count {
-            relationships.push_str(&format!("<Relationship Id=\"rId{position}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{position}.xml\"/>"));
+            let _ = write!(
+                relationships,
+                "<Relationship Id=\"rId{position}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{position}.xml\"/>"
+            );
         }
-        relationships.push_str(&format!(
+        let _ = write!(
+            relationships,
             "<Relationship Id=\"rId{}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>",
             count + 1
-        ));
+        );
         if self.shared_strings {
-            relationships.push_str(&format!(
+            let _ = write!(
+                relationships,
                 "<Relationship Id=\"rId{}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/>",
                 count + 2
-            ));
+            );
         }
         format!(
             "{DECLARATION}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">{relationships}</Relationships>"
@@ -660,10 +669,11 @@ impl XlsxWriter {
             } else {
                 format!("0.{}", "0".repeat(usize::from(*scale)))
             };
-            number_formats.push_str(&format!("<numFmt numFmtId=\"{id}\" formatCode=\"{code}\"/>"));
-            formats.push_str(&format!(
+            let _ = write!(number_formats, "<numFmt numFmtId=\"{id}\" formatCode=\"{code}\"/>");
+            let _ = write!(
+                formats,
                 "<xf numFmtId=\"{id}\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
-            ));
+            );
         }
         let count = self.decimal_styles.len();
         format!(

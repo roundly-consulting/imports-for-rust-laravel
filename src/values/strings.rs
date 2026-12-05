@@ -108,12 +108,6 @@ pub fn limit(value: &str, limit: usize) -> String {
     out.trim_end_matches([' ', '\t', '\n', '\r', '\0', '\x0B']).to_owned()
 }
 
-/// `mb_substr($value, 0, $length)`.
-#[must_use]
-pub fn take_chars(value: &str, length: usize) -> String {
-    value.chars().take(length).collect()
-}
-
 fn similar_str(first: &[u8], second: &[u8]) -> (usize, usize, usize, usize) {
     let (mut position1, mut position2, mut max, mut count) = (0, 0, 0, 0);
     for p in 0..first.len() {
@@ -202,7 +196,7 @@ pub fn php_float_string(value: f64) -> String {
     let sign = if value < 0.0 { "-" } else { "" };
     // The decimal point sits after `decpt` digits (zend_gcvt's convention).
     let decpt = exponent + 1;
-    if decpt < -3 || decpt > PRECISION {
+    if !(-3..=PRECISION).contains(&decpt) {
         let (first, rest) = digits.split_at(1);
         let rest = if rest.is_empty() { "0" } else { rest };
         let exponent_sign = if exponent < 0 { '-' } else { '+' };

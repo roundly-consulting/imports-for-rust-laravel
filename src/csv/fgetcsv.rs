@@ -98,27 +98,23 @@ impl<R: BufRead> Records<R> {
                         }
                         field.extend_from_slice(&buf[hunk..at]);
                         field.extend_from_slice(&line_end);
-                        match self.line()? {
-                            Some(next) => {
-                                total += next.len();
-                                buf = next;
-                                at = 0;
-                                hunk = 0;
-                                limit = trailing(&buf);
-                                line_end = buf[limit..].to_vec();
-                                state = 0;
-                                continue;
-                            }
-                            None => {
-                                // An unterminated quote: the rest of the file is the field —
-                                // unless the record is one line with no line end at all.
-                                if total > limit {
-                                    hunk = at;
-                                    break;
-                                }
-                                return Ok(Some(vec![None]));
-                            }
+                        if let Some(next) = self.line()? {
+                            total += next.len();
+                            buf = next;
+                            at = 0;
+                            hunk = 0;
+                            limit = trailing(&buf);
+                            line_end = buf[limit..].to_vec();
+                            state = 0;
+                            continue;
                         }
+                        // An unterminated quote: the rest of the file is the field — unless
+                        // the record is one line with no line end at all.
+                        if total > limit {
+                            hunk = at;
+                            break;
+                        }
+                        return Ok(Some(vec![None]));
                     }
                     if state == 2 {
                         if buf[at] != ENCLOSURE {
