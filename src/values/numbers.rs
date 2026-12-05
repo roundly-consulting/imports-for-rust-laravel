@@ -9,10 +9,12 @@ use regex::Regex;
 /// would otherwise become a gigabyte of zeros.
 pub const MAX_EXPONENT: i64 = 400;
 
-static PLAIN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$").unwrap_or_else(|_| unreachable!()));
+// ASCII digits only: PHP's patterns have no `u` flag, so `\\d` is `0-9` there.
+static PLAIN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^([+-]?)([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?$").unwrap_or_else(|_| unreachable!())
+});
 static TYPED: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[+-]?[\d.,]+([eE][+-]?\d+)?$").unwrap_or_else(|_| unreachable!()));
+    LazyLock::new(|| Regex::new(r"^[+-]?[0-9.,]+([eE][+-]?[0-9]+)?$").unwrap_or_else(|_| unreachable!()));
 static SPACES: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[\s\x{00A0}\x{202F}\x{180E}'’]").unwrap_or_else(|_| unreachable!()));
 
@@ -258,4 +260,21 @@ pub(crate) fn is_numeric(value: &str) -> bool {
 #[must_use]
 pub(crate) fn to_float(value: &str) -> f64 {
     php_trim(value).parse::<f64>().unwrap_or(0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_ascii_digits_are_numbers() {
+        // PHP's `preg_match` without `/u` matches `0-9` only; a byte slice inside a multi-byte
+        // digit used to panic.
+        assert_eq!(plain("\u{663}\u{663}e-1"), None);
+        assert_eq!(plain("\u{663}"), None);
+        assert_eq!(parse("\u{663}", "en"), None);
+        assert_eq!(parse("1\u{663}", "sk"), None);
+        assert_eq!(parse("1 234,5", "sk").as_deref(), Some("1234.5"));
+        assert_eq!(plain("33e-1").as_deref(), Some("3.3"));
+    }
 }
