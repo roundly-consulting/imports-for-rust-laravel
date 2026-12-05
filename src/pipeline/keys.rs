@@ -174,6 +174,23 @@ pub(crate) enum Resolved {
     Ambiguous,
 }
 
+/// The distinct values (case-folded when `case_insensitive`), in first-seen order.
+fn distinct(values: &[String], case_insensitive: bool) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for value in values {
+        let key = if case_insensitive {
+            value.to_lowercase()
+        } else {
+            value.clone()
+        };
+        if seen.insert(key.clone()) {
+            out.push(key);
+        }
+    }
+    out
+}
+
 /// Resolves every distinct value of a reference field inside the owner, column by column of
 /// `by()`: the first column that finds a value decides it. Keyed by the (case-folded) value.
 pub(crate) async fn resolve_references(
@@ -187,22 +204,13 @@ pub(crate) async fn resolve_references(
         return Ok(HashMap::new());
     };
     let mut results = HashMap::new();
-    let mut remaining: Vec<String> = Vec::new();
-    for value in values {
-        let key = if field.case_insensitive {
-            value.to_lowercase()
-        } else {
-            value.clone()
-        };
-        if !remaining.contains(&key) {
-            remaining.push(key);
-        }
-    }
+    let mut remaining = distinct(values, field.case_insensitive);
     for column in &field.lookup {
         if remaining.is_empty() {
             break;
         }
-        let mut found: Vec<(String, Vec<Record>)> = Vec::new();
+        let wanted: HashSet<&str> = remaining.iter().map(String::as_str).collect();
+        let mut found: HashMap<String, Vec<Record>> = HashMap::new();
         for chunk in remaining.chunks(500) {
             let query = scoped(scope, target, owner, rule, false)?.filter(where_in(
                 target,
@@ -215,17 +223,15 @@ pub(crate) async fn resolve_references(
                 let Some(key) = of_json(record.get(column), field.case_insensitive) else {
                     continue;
                 };
-                if !remaining.contains(&key) {
+                if !wanted.contains(key.as_str()) {
                     continue;
                 }
-                match found.iter_mut().find(|(known, _)| *known == key) {
-                    Some((_, records)) => records.push(record),
-                    None => found.push((key, vec![record])),
-                }
+                found.entry(key).or_default().push(record);
             }
         }
+        drop(wanted);
+        remaining.retain(|value| !found.contains_key(value));
         for (key, mut records) in found {
-            remaining.retain(|value| *value != key);
             let result = if records.len() == 1 {
                 Resolved::Found(records.remove(0))
             } else {
@@ -317,4 +323,26 @@ pub(crate) fn key_of(record: &Record, parts: &[KeyPart], case_insensitive: bool)
         values.push(of_json(record.get(&part.column), case_insensitive && !part.reference)?);
     }
     Some(values.join("\u{1f}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn distinct_values_are_found_in_linear_time() {
+        let values: Vec<String> = (0..50_000).map(|index| format!("Vendor {index}")).collect();
+        let started = std::time::Instant::now();
+        let mut doubled = values.clone();
+        doubled.extend(values.iter().map(|value| value.to_uppercase()));
+        let folded = distinct(&doubled, true);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(15),
+            "{:?}",
+            started.elapsed()
+        );
+        assert_eq!(folded.len(), 50_000);
+        assert_eq!(folded.first().map(String::as_str), Some("vendor 0"));
+        assert_eq!(distinct(&doubled, false).len(), 100_000);
+    }
 }
