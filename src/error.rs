@@ -265,11 +265,6 @@ pub enum ImportsError {
         why: String,
     },
 
-    /// A unique index refused a write (a record created meanwhile, or a lock already held).
-    #[error("{0}")]
-    #[status(409)]
-    UniqueViolation(String),
-
     /// A framework error: the database, a disk or the queue failed.
     #[error("{0}")]
     #[status(500)]
@@ -300,7 +295,7 @@ impl ImportsError {
         match self {
             Self::SessionNotFound | Self::BatchNotFound | Self::UnknownImporter { .. } => 404,
             Self::Unauthorized { .. } => 403,
-            Self::AlreadyRunning { .. } | Self::State(_) | Self::UndoWindowClosed | Self::UniqueViolation(_) => 409,
+            Self::AlreadyRunning { .. } | Self::State(_) | Self::UndoWindowClosed => 409,
             Self::FileRejected(_)
             | Self::ModeNotSupported { .. }
             | Self::Row(_)
@@ -363,11 +358,11 @@ impl ImportsError {
         }
     }
 
-    /// Whether the error is an infrastructure failure (the database, a disk, the queue), which a
-    /// commit retries, rather than a row's own failure.
+    /// Whether the error is an infrastructure failure a commit retries (a lost database
+    /// connection, a deadlock, a serialization failure, a lock timeout) rather than a row's own.
     #[must_use]
     pub fn is_infrastructure(&self) -> bool {
-        matches!(self, Self::Framework(_) | Self::Io(_))
+        matches!(self, Self::Framework(error) if crate::support::tx::is_infrastructure(error))
     }
 }
 
@@ -420,7 +415,6 @@ mod tests {
                 model: "Asset".to_owned(),
                 why: "no owner".to_owned(),
             },
-            ImportsError::UniqueViolation("taken".to_owned()),
             ImportsError::Framework(laravel::Error::msg("boom")),
             ImportsError::Io(std::io::Error::other("disk")),
         ]
@@ -441,7 +435,8 @@ mod tests {
             let framework = laravel::Error::from(error);
             assert_eq!(framework.status().as_u16(), status, "{message}");
             assert_eq!(rejection, status == 422 && message.contains("10"));
-            assert_eq!(infrastructure, matches!(message.as_str(), "boom" | "disk"));
+            // Only a lost connection or a concurrency failure is retried: neither is in the list.
+            assert!(!infrastructure, "{message}");
         }
     }
 
