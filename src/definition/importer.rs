@@ -404,14 +404,21 @@ pub(crate) fn headline(key: &str) -> String {
         .join(" ")
 }
 
-fn default_diff(fields: &[Field], record: &Record, row: &ImportRow) -> Vec<FieldChange> {
+pub(super) fn default_diff(fields: &[Field], record: &Record, row: &ImportRow) -> Vec<FieldChange> {
     let mut changes = Vec::new();
     for field in fields {
         if !row.filled_in(&field.name) || field.field_type == FieldType::Reference {
             continue;
         }
         let to = FieldChange::comparable(row.get(&field.name));
-        let from = FieldChange::comparable_json(record.get(&field.name));
+        let from = match (field.field_type, record.get(&field.name)) {
+            // PostgreSQL and MySQL hand a whole DECIMAL (5.00) back as an integer; PHP reads the
+            // column's own text, scale included.
+            (FieldType::Decimal, Some(Value::Number(number))) if field.scale > 0 && !number.is_f64() => {
+                Some(format!("{number}.{}", "0".repeat(usize::from(field.scale))))
+            }
+            (_, value) => FieldChange::comparable_json(value),
+        };
         if from != to {
             changes.push(FieldChange {
                 field: field.name.clone(),

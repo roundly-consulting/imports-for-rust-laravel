@@ -165,6 +165,37 @@ fn change_detection_and_diffs() {
 }
 
 #[test]
+fn a_whole_decimal_read_as_an_integer_is_no_change() {
+    // PostgreSQL and MySQL decode a whole NUMERIC (5.00) as the integer 5.
+    let fields = vec![Field::decimal("price", 2), Field::text("name")];
+    let record = Record {
+        morph: "Asset".to_owned(),
+        key_column: "id".to_owned(),
+        columns: vec![
+            ("id".to_owned(), json!(1)),
+            ("price".to_owned(), json!(5)),
+            ("name".to_owned(), json!("A")),
+        ],
+    };
+    let same = ImportRow::new(
+        2,
+        vec![
+            ("price".to_owned(), Some(FieldValue::Decimal("5.00".to_owned()))),
+            ("name".to_owned(), Some(FieldValue::from("A"))),
+        ],
+    );
+    assert_eq!(super::importer::default_diff(&fields, &record, &same), []);
+    let changed = ImportRow::new(
+        2,
+        vec![("price".to_owned(), Some(FieldValue::Decimal("5.50".to_owned())))],
+    );
+    let diff = super::importer::default_diff(&fields, &record, &changed);
+    assert_eq!(diff.len(), 1);
+    assert_eq!(diff[0].from.as_deref(), Some("5.00"));
+    assert_eq!(diff[0].to.as_deref(), Some("5.50"));
+}
+
+#[test]
 fn the_field_builder_keeps_every_setting() {
     let field = Field::text("name")
         .label("Name")
