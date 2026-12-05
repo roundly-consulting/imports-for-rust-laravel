@@ -33,7 +33,8 @@ where
     };
     match result {
         Ok(()) => Ok(()),
-        Err(error) if attempt.number() < tries => {
+        // A `sync` connection never runs a released job again: fail now, as PHP's sync run does.
+        Err(error) if attempt.number() < tries && !runs_inline(attempt) => {
             tracing::warn!(%error, attempt = attempt.number(), "imports: chunk failed, retrying");
             let index = usize::try_from(attempt.number().saturating_sub(1)).unwrap_or(usize::MAX);
             let delay = backoff
@@ -46,6 +47,16 @@ where
         }
         Err(error) => Err(error),
     }
+}
+
+/// Whether the job runs on a `sync` connection, which never runs a released job again.
+fn runs_inline(attempt: &Attempt) -> bool {
+    attempt.connection() == "sync"
+        || laravel::config()
+            .queue
+            .connections
+            .get(attempt.connection())
+            .is_some_and(|connection| connection.driver() == "sync")
 }
 
 /// Whether the job's batch was cancelled meanwhile.

@@ -324,7 +324,7 @@ impl RowQuery {
         if skip > 0 {
             // Template rows can only be the first WINDOW rows read: past them, a data row's
             // position among the rows read is its position among data rows plus the template rows.
-            let read = skip + usize::try_from(self.session.count_of("template_rows")).unwrap_or(0);
+            let read = skip.saturating_add(usize::try_from(self.session.count_of("template_rows")).unwrap_or(0));
             let target = read / size;
             if target > 0 && target * size >= templates::WINDOW {
                 if offsets.get(target).is_none() {
@@ -367,7 +367,7 @@ impl RowQuery {
         let local = self.local(&temp).await?;
         let source = RowSource::of(&self.session, importer.limits().columns);
         let (sender, mut receiver) = mpsc::channel::<Vec<NumberedRow>>(2);
-        let reader = tokio::task::spawn_blocking(move || -> Result<(), ImportsError> {
+        let reader = crate::actions::spawn_blocking(move || -> Result<(), ImportsError> {
             let mut rows = SessionRows::from(&source, &local, offset, first)?;
             let mut block = Vec::with_capacity(BLOCK);
             while let Some(row) = rows.next_row()? {

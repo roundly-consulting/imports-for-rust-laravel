@@ -108,13 +108,27 @@ pub(crate) async fn saved_for(
     }))
 }
 
-/// Runs blocking file work off the async runtime.
+/// `spawn_blocking` that keeps the caller's application context (settings, locale, temp folder)
+/// inside the closure; a bare `tokio::task::spawn_blocking` would read the defaults there.
+pub(crate) fn spawn_blocking<T, F>(work: F) -> tokio::task::JoinHandle<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> T + Send + 'static,
+{
+    if laravel::context::Context::current().is_some() {
+        laravel::task::spawn_blocking(work)
+    } else {
+        tokio::task::spawn_blocking(work)
+    }
+}
+
+/// Runs blocking file work off the async runtime, in the caller's context.
 pub(crate) async fn blocking<T, F>(work: F) -> Result<T, ImportsError>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, ImportsError> + Send + 'static,
 {
-    tokio::task::spawn_blocking(work)
+    spawn_blocking(work)
         .await
         .map_err(|error| ImportsError::Io(std::io::Error::other(error.to_string())))?
 }

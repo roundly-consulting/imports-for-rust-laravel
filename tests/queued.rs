@@ -3,7 +3,9 @@
 mod common;
 
 use common::{Asset, r, team};
+use imports_for_rust_laravel::events::{ImportChunkProcessed, ImportRollbackStarted};
 use imports_for_rust_laravel::{BatchStatus, CellValue, CsvOptions, SessionStatus, SpreadsheetFactory, imports};
+use laravel::event::Event;
 use laravel::testing::prelude::*;
 
 fn create() -> Application {
@@ -275,5 +277,73 @@ async fn one_commit_per_owner_and_importer_runs_at_a_time(app: Application) -> l
     );
     assert_eq!(error.http_status(), 409);
     work(&app).await;
+    Ok(())
+}
+
+fn create_inline_queue() -> Application {
+    common::configure()
+        .with_env("IMPORTS_QUEUE_ENABLED", "false")
+        .with_env("IMPORTS_SYNC_THRESHOLD", "1")
+        .with_env("IMPORTS_COMMIT_CHUNK_SIZE", "2")
+        .with_env("IMPORTS_COMMIT_TRIES", "3")
+        .with_env("IMPORTS_COMMIT_BACKOFF", "0")
+        .create()
+}
+
+#[laravel::test(app = create_inline_queue)]
+async fn a_failed_chunk_fails_the_import_with_the_queue_off(_app: Application) -> laravel::Result<()> {
+    // The sync connection never runs a released job again: the failure must fail the import.
+    let (team, admin) = team("Acme").await?;
+    common::flaky("flaky-inline", u32::MAX);
+    let file = SpreadsheetFactory::csv(
+        &["Asset tag", "Name"],
+        &rows_with("flaky-inline"),
+        &CsvOptions::default(),
+    )?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let mut session = owner.upload("assets", file.source()).await?.preview(None).await?;
+    let mut batch = session.commit().await?;
+    assert_eq!(batch.status().await?, BatchStatus::Failed);
+    assert_ne!(session.status().await?, SessionStatus::Committing);
+    assert!(owner.running("assets").await?.is_none());
+    common::flaky("flaky-inline", 0);
+    Ok(())
+}
+
+fn create_with_failing_listeners() -> Application {
+    common::configure()
+        .with_env("QUEUE_CONNECTION", "database")
+        .with_env("IMPORTS_SYNC_THRESHOLD", "1")
+        .with_env("IMPORTS_COMMIT_CHUNK_SIZE", "2")
+        .with_env("IMPORTS_COMMIT_TRIES", "1")
+        .with_events(|events, _config| {
+            events.listen(async |_event: Event<ImportChunkProcessed>| -> laravel::Result<()> {
+                Err(laravel::Error::msg("the audit sink is down"))
+            });
+            events.listen(async |_event: Event<ImportRollbackStarted>| -> laravel::Result<()> {
+                Err(laravel::Error::msg("the audit sink is down"))
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = create_with_failing_listeners)]
+async fn a_failing_listener_never_fails_committed_work(app: Application) -> laravel::Result<()> {
+    let (team, admin) = team("Acme").await?;
+    let file = SpreadsheetFactory::csv(&["Asset tag", "Name"], &assets(4), &CsvOptions::default())?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let mut session = owner.upload("assets", file.source()).await?.preview(None).await?;
+    work(&app).await;
+    let mut batch = session.commit().await?;
+    work(&app).await;
+    assert_eq!(batch.status().await?, BatchStatus::Completed);
+    assert_eq!(Asset::query().count().await?, 4);
+
+    let mut batch = batch.rollback().await?;
+    work(&app).await;
+    assert!(batch.is_rolled_back().await?);
+    assert_ne!(session.status().await?, SessionStatus::RollingBack);
+    let report = batch.rollback_report().await?.expect("a rollback report");
+    assert_eq!(report.deleted, 4, "{report:?}");
     Ok(())
 }

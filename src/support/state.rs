@@ -107,8 +107,16 @@ async fn reset(session: &mut ImportSession, current: i64) -> Result<(), ImportsE
     // Only once the reset is committed: a refused transition keeps the working copy.
     if let Some(path) = working_copy {
         let disk = session.file_disk.clone();
+        // The reset is committed: a failing delete is reported, never the caller's error (PHP's
+        // `Storage::delete` returns false).
         laravel::db::after_commit(move || async move {
-            laravel::storage::disk(&disk)?.delete(&path).await?;
+            let deleted = match laravel::storage::disk(&disk) {
+                Ok(disk) => disk.delete(&path).await.map(|_deleted| ()),
+                Err(error) => Err(error),
+            };
+            if let Err(error) = deleted {
+                laravel::report(error);
+            }
             Ok(())
         })
         .await?;

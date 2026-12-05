@@ -58,11 +58,15 @@ impl RollbackImport {
             updated_at: Some(clock::now()),
         })
         .await?;
-        ImportRollbackStarted {
+        // The session is already rolling back: a failing listener is reported and the undo goes on.
+        if let Err(error) = (ImportRollbackStarted {
             audit: state::audit(&session, Some(&batch), actor),
-        }
+        })
         .dispatch()
-        .await?;
+        .await
+        {
+            laravel::report(error);
+        }
         let ids: Vec<i64> = ImportedRecord::query()
             .filter(ImportedRecord::batch_id.eq(batch.id))
             .filter(ImportedRecord::action.eq(RecordAction::Created))

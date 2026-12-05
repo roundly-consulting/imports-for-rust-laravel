@@ -115,14 +115,18 @@ impl ProcessChunk {
             };
             if let Some(summary) = summary {
                 let fresh = state::fresh_batch(batch.id).await?;
-                ImportChunkProcessed {
+                // The chunk is committed: a failing listener is reported, never a failed chunk.
+                if let Err(error) = (ImportChunkProcessed {
                     audit: state::audit(&session, Some(&fresh), committer.as_ref()),
                     chunk: index,
                     rows: i64::try_from(count).unwrap_or(i64::MAX),
                     summary,
-                }
+                })
                 .dispatch()
-                .await?;
+                .await
+                {
+                    laravel::report(error);
+                }
             }
             Ok(())
         })

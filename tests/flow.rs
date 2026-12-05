@@ -115,3 +115,28 @@ async fn an_xlsx_updates_matched_records(app: Application) -> laravel::Result<()
     assert_eq!(laptop.name, "New laptop");
     Ok(())
 }
+
+fn tmp_root() -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("imports-tmp-path-{}", std::process::id()))
+}
+
+fn create_with_tmp_path() -> Application {
+    common::configure()
+        .with_env("IMPORTS_TMP_PATH", tmp_root().to_string_lossy().into_owned())
+        .create()
+}
+
+#[laravel::test(app = create_with_tmp_path)]
+async fn blocking_work_keeps_the_application_settings(_app: Application) -> laravel::Result<()> {
+    // The template is written on the blocking pool: its temp folder must honour IMPORTS_TMP_PATH.
+    let _ = std::fs::remove_dir_all(tmp_root());
+    let _ = team("Acme").await?;
+    let template = imports()
+        .await?
+        .template("assets", Some(imports_for_rust_laravel::TemplateFormat::Xlsx), None)
+        .await?;
+    assert!(tmp_root().is_dir(), "no {}", tmp_root().display());
+    drop(template);
+    let _ = std::fs::remove_dir_all(tmp_root());
+    Ok(())
+}

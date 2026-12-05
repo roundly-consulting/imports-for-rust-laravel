@@ -137,7 +137,7 @@ async fn run(session: &ImportSession, version: i64, scope: Arc<dyn OwnerScope>) 
     options.timezone = timezone;
     let working_local = (session.format == Some(SourceFormat::Xlsx)).then(|| temp.path().join("working.csv"));
     let (sender, mut receiver) = mpsc::channel::<ReadRow>(window.saturating_mul(2).min(4096));
-    let reader = tokio::task::spawn_blocking({
+    let reader = super::spawn_blocking({
         let working = working_local.clone();
         move || read(&local, options, working.as_deref(), &sender)
     });
