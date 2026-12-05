@@ -297,3 +297,79 @@ async fn a_server_error_is_reported(app: Application) -> laravel::Result<()> {
     app.get("/api/imports/importers").acting_as(&admin).await.assert_ok();
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn the_source_and_column_mappings_change_over_the_api(app: Application) -> laravel::Result<()> {
+    let (_, admin) = team("Acme").await?;
+    let id = upload(&app, &admin).await["data"]["id"].as_i64().expect("an id");
+    app.patch(format!("/api/imports/sessions/{id}/source"))
+        .json(json!({"delimiter": ",", "header_row": 1, "sheet_index": 1}))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_json_path("data.status", "mapped")
+        .assert_json_path("data.delimiter", ",");
+    app.patch(format!("/api/imports/sessions/{id}/source"))
+        .json(json!({"delimiter": "#"}))
+        .acting_as(&admin)
+        .await
+        .assert_status(422);
+
+    app.put(format!("/api/imports/sessions/{id}/mapping"))
+        .json(json!({"columns": [{"column": 0, "field": "asset_tag"}, {"column": "1", "field": "name"}, {"column": 2, "field": ""}]}))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_json_path("data.mapping.1", json!({"column": 1, "field": "name"}));
+    let long = "x".repeat(65);
+    app.put(format!("/api/imports/sessions/{id}/mapping"))
+        .json(json!({"columns": [{"column": "nope", "field": "name"}, {"column": 1, "field": long}]}))
+        .acting_as(&admin)
+        .await
+        .assert_status(422)
+        .assert_json_path(
+            "errors",
+            json!({
+                "columns.0.column": ["The columns.0.column field is required."],
+                "columns.1.field": ["The columns.1.field field must not be greater than 64 characters."],
+            }),
+        );
+    app.put(format!("/api/imports/sessions/{id}/mapping"))
+        .json(json!({"mapping": {"Name": long}}))
+        .acting_as(&admin)
+        .await
+        .assert_status(422);
+    app.put(format!("/api/imports/sessions/{id}/mapping"))
+        .json(json!({"mapping": {"Asset tag": "asset_tag", "01": null, "1": "name"}}))
+        .acting_as(&admin)
+        .await
+        .assert_ok();
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn batches_cancel_and_resume_over_the_api(app: Application) -> laravel::Result<()> {
+    let (_, admin) = team("Acme").await?;
+    let id = upload(&app, &admin).await["data"]["id"].as_i64().expect("an id");
+    app.post(format!("/api/imports/sessions/{id}/preview"))
+        .acting_as(&admin)
+        .await
+        .assert_status(202);
+    let batch = app
+        .post(format!("/api/imports/sessions/{id}/commit"))
+        .acting_as(&admin)
+        .await
+        .json()["data"]["id"]
+        .clone();
+    // A finished batch can neither be cancelled into another state nor resumed.
+    app.post(format!("/api/imports/batches/{batch}/resume"))
+        .acting_as(&admin)
+        .await
+        .assert_status(409);
+    let cancelled = app
+        .post(format!("/api/imports/batches/{batch}/cancel"))
+        .acting_as(&admin)
+        .await;
+    assert!(matches!(cancelled.status().as_u16(), 202 | 409), "{}", cancelled.text());
+    Ok(())
+}

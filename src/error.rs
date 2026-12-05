@@ -370,3 +370,87 @@ impl ImportsError {
         matches!(self, Self::Framework(_) | Self::Io(_))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn every_variant() -> Vec<ImportsError> {
+        vec![
+            ImportsError::AlreadyRunning {
+                running_session_id: Some("7".to_owned()),
+            },
+            FileRejection::with(RejectionReason::TooManyRows, &[("limit", &10), ("actual", &11)]).into(),
+            ImportsError::ModeNotSupported {
+                mode: "update".to_owned(),
+                importer: "assets".to_owned(),
+            },
+            ImportsError::SessionNotFound,
+            ImportsError::BatchNotFound,
+            ImportsError::Row("The row exploded.".to_owned()),
+            ImportsError::State(StateProblem::StalePreview),
+            ImportsError::State(StateProblem::Expired),
+            ImportsError::State(StateProblem::FilePruned),
+            ImportsError::wrong_status("committing"),
+            ImportsError::Unauthorized {
+                operation: "commit".to_owned(),
+            },
+            ImportsError::invalid_importer("assets", "no fields"),
+            ImportsError::invalid_value("IMPORTS_DISK", "a disk"),
+            ImportsError::invalid_duration("IMPORTS_RETENTION", "soon"),
+            ImportsError::key_type_mismatch("IMPORTS_KEY_TYPE", "Team", "int"),
+            ImportsError::InvalidMapping {
+                errors: BTreeMap::from([("fields.name".to_owned(), vec!["missing".to_owned()])]),
+            },
+            ImportsError::InvalidSavedMapping(SavedMappingProblem::Disabled),
+            ImportsError::InvalidSavedMapping(SavedMappingProblem::InvalidName),
+            ImportsError::InvalidSavedMapping(SavedMappingProblem::UnknownField("x".to_owned())),
+            ImportsError::InvalidSavedMapping(SavedMappingProblem::FieldTwice("name".to_owned())),
+            ImportsError::InvalidSavedMapping(SavedMappingProblem::Empty),
+            ImportsError::SheetNotFound {
+                sheet: "Nope".to_owned(),
+                available: vec!["Assets".to_owned(), "Lists".to_owned()],
+            },
+            ImportsError::TooManySavedMappings { limit: 20 },
+            ImportsError::SavedMappingsTooLarge,
+            ImportsError::UndoWindowClosed,
+            ImportsError::UnknownImporter { key: "nope".to_owned() },
+            ImportsError::Unscoped {
+                importer: "assets".to_owned(),
+                model: "Asset".to_owned(),
+                why: "no owner".to_owned(),
+            },
+            ImportsError::UniqueViolation("taken".to_owned()),
+            ImportsError::Framework(laravel::Error::msg("boom")),
+            ImportsError::Io(std::io::Error::other("disk")),
+        ]
+    }
+
+    #[test]
+    fn every_variant_answers_with_its_status_and_a_message() {
+        crate::goldens::register_translations();
+        for error in every_variant() {
+            let status = error.http_status();
+            let message = error.to_string();
+            assert!(
+                !message.is_empty() && !message.starts_with("imports::"),
+                "{error:?}: {message}"
+            );
+            let rejection = error.rejection().is_some();
+            let infrastructure = error.is_infrastructure();
+            let framework = laravel::Error::from(error);
+            assert_eq!(framework.status().as_u16(), status, "{message}");
+            assert_eq!(rejection, status == 422 && message.contains("10"));
+            assert_eq!(infrastructure, matches!(message.as_str(), "boom" | "disk"));
+        }
+    }
+
+    #[test]
+    fn a_rejection_keeps_its_context() {
+        crate::goldens::register_translations();
+        let rejection = FileRejection::with(RejectionReason::TooManyRows, &[("limit", &10), ("actual", &11)]);
+        assert_eq!(rejection.value("limit"), Some("10"));
+        assert_eq!(rejection.value("nope"), None);
+        assert_eq!(rejection.to_string(), rejection.message());
+    }
+}

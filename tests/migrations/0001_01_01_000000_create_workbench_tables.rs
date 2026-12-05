@@ -77,5 +77,24 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.timestamps();
         })
         .await?;
+    tx.schema()
+        .create("notes", |table| {
+            table.id();
+            table.string("owner_type");
+            table.big_integer("owner_id");
+            table.string("title");
+            table.big_integer("country_id").nullable();
+            table.big_integer("author_id").nullable();
+            table.timestamps();
+        })
+        .await?;
+    tx.schema()
+        .create("countries", |table| {
+            table.id();
+            table.string("code").length(2).unique();
+            table.string("name");
+            table.timestamps();
+        })
+        .await?;
     Ok(())
 }

@@ -4568,6 +4568,10 @@ name = "auth-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "campaigns-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "certificates-for-rust-laravel"
 version = "0.1.0"
 
@@ -4597,6 +4601,10 @@ version = "0.1.0"
 
 [[patch.unused]]
 name = "enums-for-rust-laravel-macros"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "events-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
