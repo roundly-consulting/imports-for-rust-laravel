@@ -1,6 +1,12 @@
 //! The pull parser.
 
+use std::collections::HashMap;
 use std::io::{self, BufRead};
+
+/// The deepest nesting accepted: libxml2's default (`xmlParserMaxDepth`, no `XML_PARSE_HUGE`).
+pub(crate) const MAX_DEPTH: usize = 256;
+/// The longest text, attribute, CDATA, comment or PI node accepted: libxml2's `XML_MAX_TEXT_LENGTH`.
+pub(crate) const MAX_TEXT: usize = 10_000_000;
 
 /// Why a document can't be read.
 #[derive(Debug)]
@@ -86,8 +92,10 @@ pub(crate) enum Event {
 /// A streaming XML reader over any buffered source.
 pub(crate) struct XmlReader<R> {
     source: R,
-    /// Open elements: qualified name and the namespace declarations they made.
-    stack: Vec<(String, Vec<(String, String)>)>,
+    /// Open elements: qualified name and the prefixes they declared.
+    stack: Vec<(String, Vec<String>)>,
+    /// Prefix → the URIs declared for it, innermost last.
+    namespaces: HashMap<String, Vec<String>>,
     seen_root: bool,
     done: bool,
     started: bool,
@@ -119,6 +127,7 @@ impl<R: BufRead> XmlReader<R> {
         Self {
             source,
             stack: Vec::new(),
+            namespaces: HashMap::new(),
             seen_root: false,
             done: false,
             started: false,
@@ -183,6 +192,9 @@ impl<R: BufRead> XmlReader<R> {
         loop {
             let byte = self.expect_byte()?;
             bytes.push(byte);
+            if bytes.len() > MAX_TEXT + terminator.len() {
+                return Err(XmlError::Malformed);
+            }
             if bytes.ends_with(terminator) {
                 bytes.truncate(bytes.len() - terminator.len());
                 return Ok(bytes);
@@ -282,6 +294,9 @@ impl<R: BufRead> XmlReader<R> {
                     raw.push(byte);
                 }
             }
+            if out.len() + raw.len() > MAX_TEXT {
+                return Err(XmlError::Malformed);
+            }
         }
         if raw.windows(3).any(|window| window == b"]]>") {
             return Err(XmlError::Malformed);
@@ -313,6 +328,9 @@ impl<R: BufRead> XmlReader<R> {
                 }
                 _ => raw.push(byte),
             }
+            if out.len() + raw.len() > MAX_TEXT {
+                return Err(XmlError::Malformed);
+            }
         }
         let normalized: Vec<u8> = Self::normalize_line_ends(&raw)
             .into_iter()
@@ -322,24 +340,37 @@ impl<R: BufRead> XmlReader<R> {
         Ok(out)
     }
 
-    fn resolve(&self, prefix: &str, own: &[(String, String)]) -> Option<String> {
+    fn resolve(&self, prefix: &str) -> Option<String> {
         if prefix == "xml" {
             return Some("http://www.w3.org/XML/1998/namespace".to_owned());
         }
-        own.iter()
-            .rev()
-            .chain(
-                self.stack
-                    .iter()
-                    .rev()
-                    .flat_map(|(_, declarations)| declarations.iter().rev()),
-            )
-            .find(|(declared, _)| declared == prefix)
-            .map(|(_, uri)| uri.clone())
+        self.namespaces.get(prefix).and_then(|uris| uris.last()).cloned()
+    }
+
+    /// Opens the scope of an element's declarations.
+    fn declare(&mut self, declarations: Vec<(String, String)>) -> Vec<String> {
+        let mut prefixes = Vec::with_capacity(declarations.len());
+        for (prefix, uri) in declarations {
+            self.namespaces.entry(prefix.clone()).or_default().push(uri);
+            prefixes.push(prefix);
+        }
+        prefixes
+    }
+
+    /// Closes the scope [`declare`](Self::declare) opened.
+    fn undeclare(&mut self, prefixes: &[String]) {
+        for prefix in prefixes {
+            if let Some(uris) = self.namespaces.get_mut(prefix) {
+                uris.pop();
+                if uris.is_empty() {
+                    self.namespaces.remove(prefix);
+                }
+            }
+        }
     }
 
     fn start_tag(&mut self) -> Result<Event, XmlError> {
-        if self.done || (self.seen_root && self.stack.is_empty()) {
+        if self.done || (self.seen_root && self.stack.is_empty()) || self.stack.len() >= MAX_DEPTH {
             return Err(XmlError::Malformed);
         }
         let name = self.read_name()?;
@@ -394,14 +425,12 @@ impl<R: BufRead> XmlReader<R> {
                 }
             })
             .collect();
+        let prefixes = self.declare(declarations);
         let mut attributes = Vec::with_capacity(raw_attributes.len());
         for (attribute, value) in raw_attributes {
             let (namespace, local) = match attribute.split_once(':') {
                 Some(("xmlns", local)) => (Some("http://www.w3.org/2000/xmlns/".to_owned()), local.to_owned()),
-                Some((prefix, local)) => (
-                    Some(self.resolve(prefix, &declarations).ok_or(XmlError::Malformed)?),
-                    local.to_owned(),
-                ),
+                Some((prefix, local)) => (Some(self.resolve(prefix).ok_or(XmlError::Malformed)?), local.to_owned()),
                 None => (None, attribute.clone()),
             };
             attributes.push(Attribute {
@@ -413,7 +442,7 @@ impl<R: BufRead> XmlReader<R> {
         }
         let local = match name.split_once(':') {
             Some((prefix, local)) => {
-                self.resolve(prefix, &declarations).ok_or(XmlError::Malformed)?;
+                self.resolve(prefix).ok_or(XmlError::Malformed)?;
                 local.to_owned()
             }
             None => name.clone(),
@@ -421,11 +450,12 @@ impl<R: BufRead> XmlReader<R> {
         self.seen_root = true;
         let depth = self.stack.len();
         if empty {
+            self.undeclare(&prefixes);
             if depth == 0 {
                 self.done = true;
             }
         } else {
-            self.stack.push((name, declarations));
+            self.stack.push((name, prefixes));
         }
         Ok(Event::Start(Element {
             local,
@@ -441,10 +471,11 @@ impl<R: BufRead> XmlReader<R> {
         if self.expect_byte()? != b'>' {
             return Err(XmlError::Malformed);
         }
-        let (open, _) = self.stack.pop().ok_or(XmlError::Malformed)?;
+        let (open, prefixes) = self.stack.pop().ok_or(XmlError::Malformed)?;
         if open != name {
             return Err(XmlError::Malformed);
         }
+        self.undeclare(&prefixes);
         if self.stack.is_empty() {
             self.done = true;
         }
@@ -548,7 +579,12 @@ impl<R: BufRead> XmlReader<R> {
         let mut text = String::new();
         while let Some(event) = self.next()? {
             match event {
-                Event::Text(chunk) => text.push_str(&chunk),
+                Event::Text(chunk) => {
+                    if text.len() + chunk.len() > MAX_TEXT {
+                        return Err(XmlError::Malformed);
+                    }
+                    text.push_str(&chunk);
+                }
                 Event::End { depth: end, .. } if end + 1 == depth => break,
                 _ => {}
             }
@@ -559,6 +595,8 @@ impl<R: BufRead> XmlReader<R> {
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write as _;
+
     use super::*;
 
     fn events(xml: &str) -> Result<Vec<String>, XmlError> {
@@ -632,5 +670,72 @@ mod tests {
             }
         }
         assert_eq!(found.as_deref(), Some("rId1"));
+    }
+
+    #[test]
+    fn it_refuses_nesting_past_libxml_depth() {
+        let deep = |levels: usize| format!("{}{}", "<a>".repeat(levels), "</a>".repeat(levels));
+        assert!(events(&deep(MAX_DEPTH)).is_ok());
+        assert!(matches!(events(&deep(MAX_DEPTH + 1)), Err(XmlError::Malformed)));
+        assert!(matches!(events(&"<a>".repeat(300)), Err(XmlError::Malformed)));
+    }
+
+    #[test]
+    fn it_refuses_nodes_past_libxml_size() {
+        let big = "x".repeat(MAX_TEXT + 1);
+        for xml in [
+            format!("<a>{big}</a>"),
+            format!("<a v=\"{big}\"/>"),
+            format!("<a><![CDATA[{big}]]></a>"),
+            format!("<a><!--{big}--></a>"),
+            format!("<a><?p {big}?></a>"),
+            format!("<a>{}&amp;{}</a>", "x".repeat(MAX_TEXT / 2), "x".repeat(MAX_TEXT / 2)),
+        ] {
+            assert!(matches!(events(&xml), Err(XmlError::Malformed)));
+        }
+        assert!(events(&format!("<a>{}</a>", "x".repeat(MAX_TEXT))).is_ok());
+        let split = format!("<a><t>{0}<!--c-->{0}</t></a>", "x".repeat(MAX_TEXT / 2 + 1));
+        let mut reader = XmlReader::new(split.as_bytes());
+        let _ = reader.next();
+        let _ = reader.next();
+        assert!(matches!(reader.read_string(), Err(XmlError::Malformed)));
+    }
+
+    #[test]
+    fn it_resolves_prefixes_without_walking_every_scope() {
+        // 254 scopes declaring 200 prefixes each, then leaves using the root's prefix: a walk over
+        // every open scope per name is ~1G comparisons; a prefix map is one lookup each.
+        let declarations = (0..200).fold(String::new(), |mut text, index| {
+            let _ = write!(text, " xmlns:q{index}=\"urn:{index}\"");
+            text
+        });
+        let attributes = (0..200).fold(String::new(), |mut text, index| {
+            let _ = write!(text, " p:a{index}=\"v\"");
+            text
+        });
+        let xml = format!(
+            "<p:r xmlns:p=\"urn:p\">{}{}{}</p:r>",
+            format!("<b{declarations}>").repeat(MAX_DEPTH - 2),
+            format!("<p:c{attributes}/>").repeat(100),
+            "</b>".repeat(MAX_DEPTH - 2),
+        );
+        let started = std::time::Instant::now();
+        let mut reader = XmlReader::new(xml.as_bytes());
+        let mut namespaces = 0;
+        while let Ok(Some(event)) = reader.next() {
+            if let Event::Start(element) = event {
+                namespaces += element
+                    .attributes
+                    .iter()
+                    .filter(|a| a.namespace.as_deref() == Some("urn:p"))
+                    .count();
+            }
+        }
+        assert_eq!(namespaces, 100 * 200);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(20),
+            "{:?}",
+            started.elapsed()
+        );
     }
 }

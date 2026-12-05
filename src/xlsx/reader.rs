@@ -17,7 +17,7 @@ use crate::reading::{Cell, NumberedRow, ReadOptions, SheetInfo, SheetSelector};
 use crate::values::numbers::{is_numeric, php_trim};
 use crate::xlsx::support::{CellReference, NumberFormat, SerialDate};
 use crate::xml::{Element, Event, XmlError, XmlReader};
-use crate::zip::{ByteBudget, EntryReader, ZipArchive, inspect_workbook};
+use crate::zip::{ByteBudget, EntryCap, EntryReader, ZipArchive, inspect_workbook};
 
 type PartReader = XmlReader<BufReader<EntryReader>>;
 
@@ -46,6 +46,12 @@ pub(crate) fn php_int(value: &str) -> i64 {
     if negative { -number } else { number }
 }
 
+/// The highest compression ratio one part may inflate to. libxml2's node caps bound memory; this
+/// bounds the work a small upload can cause. Real sheets stay far below it.
+pub(crate) const MAX_RATIO: u64 = 500;
+/// Parts that inflate to less than this skip the ratio check.
+pub(crate) const RATIO_MIN_SIZE: u64 = 1_048_576;
+
 /// The XLSX container: parts found by OPC name, case-insensitively.
 pub(crate) struct Package {
     zip: ZipArchive,
@@ -60,16 +66,26 @@ impl Package {
         max_part_size: u64,
         max_inflated: u64,
     ) -> Result<Self, FileRejection> {
-        let zip = ZipArchive::open(path, RejectionReason::MalformedSpreadsheet)?;
+        let refuse = |_| malformed();
+        let cap = EntryCap {
+            max: max_entries,
+            refuse: &refuse,
+        };
+        let zip = ZipArchive::open_capped(path, RejectionReason::MalformedSpreadsheet, Some(&cap))?;
         inspect_workbook(&zip, max_entries, max_part_size)?;
         let mut names = HashMap::new();
         for (index, entry) in zip.entries().iter().enumerate() {
-            names.insert(entry.name.trim_start_matches('/').to_lowercase(), index);
+            names.insert(Self::key(&entry.name), index);
         }
         Ok(Self {
             zip,
             names,
-            budget: Arc::new(Mutex::new(ByteBudget::new(max_part_size, max_inflated, None, 0))),
+            budget: Arc::new(Mutex::new(ByteBudget::new(
+                max_part_size,
+                max_inflated,
+                Some(MAX_RATIO),
+                RATIO_MIN_SIZE,
+            ))),
         })
     }
 
@@ -121,6 +137,8 @@ impl Package {
 #[derive(Default)]
 struct Relationships {
     relationships: Vec<(String, String, String)>,
+    /// Id → position in `relationships`.
+    by_id: HashMap<String, usize>,
 }
 
 impl Relationships {
@@ -138,6 +156,7 @@ impl Relationships {
             return Ok(Self::default());
         };
         let mut relationships: Vec<(String, String, String)> = Vec::new();
+        let mut by_id: HashMap<String, usize> = HashMap::new();
         while let Some(event) = package.read(&mut reader)? {
             let Event::Start(element) = event else {
                 continue;
@@ -154,25 +173,27 @@ impl Relationships {
                 continue;
             }
             let entry = (id.to_owned(), Self::kind(kind), Self::resolve(folder, target));
-            match relationships.iter_mut().find(|existing| existing.0 == entry.0) {
-                Some(existing) => *existing = entry,
-                None => relationships.push(entry),
+            if let Some(existing) = by_id.get(&entry.0).and_then(|at| relationships.get_mut(*at)) {
+                *existing = entry;
+            } else {
+                by_id.insert(entry.0.clone(), relationships.len());
+                relationships.push(entry);
             }
         }
-        Ok(Self { relationships })
+        Ok(Self { relationships, by_id })
     }
 
     fn target(&self, id: &str) -> Option<&str> {
-        self.relationships
-            .iter()
-            .find(|entry| entry.0 == id)
+        self.by_id
+            .get(id)
+            .and_then(|at| self.relationships.get(*at))
             .map(|entry| entry.2.as_str())
     }
 
     fn kind_of(&self, id: &str) -> Option<&str> {
-        self.relationships
-            .iter()
-            .find(|entry| entry.0 == id)
+        self.by_id
+            .get(id)
+            .and_then(|at| self.relationships.get(*at))
             .map(|entry| entry.1.as_str())
     }
 

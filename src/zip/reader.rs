@@ -69,6 +69,12 @@ impl ByteBudget {
     }
 }
 
+/// The most entries an archive may declare, and the rejection for more.
+pub(crate) struct EntryCap<'a> {
+    pub(crate) max: u64,
+    pub(crate) refuse: &'a dyn Fn(u64) -> FileRejection,
+}
+
 /// One entry of the central directory.
 #[derive(Debug, Clone)]
 pub(crate) struct Entry {
@@ -166,9 +172,20 @@ fn decode_name(raw: &[u8]) -> String {
 impl ZipArchive {
     /// Opens the archive read-only with the consistency check: no central directory at all is
     /// `on_failure`; a directory that disagrees with the file is `zip_inconsistent`.
+    #[cfg(test)]
+    pub(crate) fn open(path: &Path, on_failure: RejectionReason) -> Result<Self, FileRejection> {
+        Self::open_capped(path, on_failure, None)
+    }
+
+    /// [`open`](Self::open), refusing with `cap`'s rejection an archive that declares more
+    /// entries than `cap` allows, before a single entry is read.
     // One flow, step for step the PHP twin's; split up, it reads worse.
     #[allow(clippy::too_many_lines)]
-    pub(crate) fn open(path: &Path, on_failure: RejectionReason) -> Result<Self, FileRejection> {
+    pub(crate) fn open_capped(
+        path: &Path,
+        on_failure: RejectionReason,
+        cap: Option<&EntryCap<'_>>,
+    ) -> Result<Self, FileRejection> {
         let inconsistent = || FileRejection::new(RejectionReason::ZipInconsistent);
         let mut file = File::open(path).map_err(|_| FileRejection::new(RejectionReason::Unreadable))?;
         let length = file
@@ -207,7 +224,7 @@ impl ZipArchive {
             let locator = read_at(&mut file, eocd_position - 20, 20).map_err(|_| inconsistent())?;
             if u32_at(&locator, 0) == Some(ZIP64_LOCATOR) {
                 let record_offset = u64_at(&locator, 8).ok_or_else(inconsistent)?;
-                if record_offset + 56 > length {
+                if record_offset.checked_add(56).is_none_or(|end| end > length) {
                     return Err(inconsistent());
                 }
                 let record = read_at(&mut file, record_offset, 56).map_err(|_| inconsistent())?;
@@ -228,6 +245,13 @@ impl ZipArchive {
         // Every central header is at least 46 bytes: a count the directory can't hold is a lie.
         if count.saturating_mul(46) > directory_size {
             return Err(inconsistent());
+        }
+        // The cap comes after the cheap consistency checks (a lying count is `zip_inconsistent`,
+        // as libzip's check reports it) and before a single directory byte is read.
+        if let Some(cap) = cap
+            && count > cap.max
+        {
+            return Err((cap.refuse)(count));
         }
         let directory = read_at(
             &mut file,
@@ -502,5 +526,65 @@ impl Read for EntryReader {
             }
         }
         Ok(read)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(bytes: &[u8]) -> std::path::PathBuf {
+        let path = crate::goldens::temp("zip");
+        std::fs::write(&path, bytes).unwrap_or_else(|_| panic!("write"));
+        path
+    }
+
+    #[test]
+    fn a_zip64_locator_past_the_end_is_inconsistent_not_an_overflow() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&ZIP64_LOCATOR.to_le_bytes());
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(&(u64::MAX - 10).to_le_bytes());
+        bytes.extend_from_slice(&1_u32.to_le_bytes());
+        bytes.extend_from_slice(&EOCD.to_le_bytes());
+        bytes.extend_from_slice(&[0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF]);
+        bytes.extend_from_slice(&[0xFF; 8]);
+        bytes.extend_from_slice(&[0, 0]);
+        let path = temp(&bytes);
+        let opened = ZipArchive::open(&path, RejectionReason::UnsupportedFormat);
+        assert!(matches!(opened, Err(rejection) if rejection.reason == RejectionReason::ZipInconsistent));
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn the_entry_cap_refuses_before_any_entry_is_read() {
+        let path = crate::goldens::temp("zip");
+        let mut zip = crate::zip::ZipWriter::new(std::fs::File::create(&path).unwrap_or_else(|_| panic!("file")));
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            zip.add(name, b"x".as_slice()).unwrap_or_else(|_| panic!("add"));
+        }
+        zip.finish().unwrap_or_else(|_| panic!("finish"));
+        // Break the first central header: reading the entries would call the archive inconsistent.
+        let mut bytes = std::fs::read(&path).unwrap_or_else(|_| panic!("read"));
+        let at = bytes
+            .windows(4)
+            .position(|window| window == CENTRAL.to_le_bytes())
+            .unwrap_or_else(|| panic!("central"));
+        bytes[at] = 0;
+        std::fs::write(&path, &bytes).unwrap_or_else(|_| panic!("write"));
+        let refuse = |count: u64| FileRejection::with(RejectionReason::TooManyFiles, &[("actual", &count)]);
+        let cap = EntryCap {
+            max: 2,
+            refuse: &refuse,
+        };
+        let opened = ZipArchive::open_capped(&path, RejectionReason::ZipInconsistent, Some(&cap));
+        assert!(matches!(opened, Err(rejection) if rejection.reason == RejectionReason::TooManyFiles));
+        let fine = EntryCap {
+            max: 3,
+            refuse: &refuse,
+        };
+        let opened = ZipArchive::open_capped(&path, RejectionReason::ZipInconsistent, Some(&fine));
+        assert!(matches!(opened, Err(rejection) if rejection.reason == RejectionReason::ZipInconsistent));
+        let _ = std::fs::remove_file(path);
     }
 }

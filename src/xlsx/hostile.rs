@@ -2,6 +2,7 @@
 //! part, external entities, parts that inflate past their caps, lying part sizes and oversized
 //! sheets are all refused with a rejection, never a panic.
 
+use std::fmt::Write as _;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -213,6 +214,97 @@ fn a_lying_part_size_is_stopped_while_streaming() {
     options.max_part_size = 4096;
     assert_eq!(rejection(read_all(&lying, options)), RejectionReason::ZipTooLarge);
     for file in [path, lying] {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+/// `sheet1.xml` with `extra` inserted right after its `<sheetData>` element closes.
+fn with_in_sheet(path: &Path, extra: &str) -> PathBuf {
+    rewrite(path, |name, bytes| {
+        if name != "xl/worksheets/sheet1.xml" {
+            return bytes;
+        }
+        String::from_utf8_lossy(&bytes)
+            .replacen("</sheetData>", &format!("</sheetData>{extra}"), 1)
+            .into_bytes()
+    })
+}
+
+#[test]
+fn nesting_past_libxml_depth_is_rejected() {
+    let path = workbook(3);
+    let fine = with_in_sheet(&path, &format!("{}{}", "<x>".repeat(200), "</x>".repeat(200)));
+    assert!(read_all(&fine, options(20)).is_ok());
+    let deep = with_in_sheet(&path, &format!("{}{}", "<x>".repeat(300), "</x>".repeat(300)));
+    assert_eq!(
+        rejection(read_all(&deep, options(20))),
+        RejectionReason::MalformedSpreadsheet
+    );
+    for file in [path, fine, deep] {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+#[test]
+fn a_part_compressed_past_the_ratio_cap_is_rejected() {
+    // 8 MiB of whitespace deflates to a few KiB: a bomb, refused while it streams.
+    let path = workbook(3);
+    let bomb = with_in_sheet(&path, &" ".repeat(8 * 1024 * 1024));
+    assert_eq!(rejection(read_all(&bomb, options(20))), RejectionReason::ZipTooLarge);
+    // Under the size the ratio applies from, the same padding reads.
+    let small = with_in_sheet(&path, &" ".repeat(512 * 1024));
+    assert!(read_all(&small, options(20)).is_ok());
+    for file in [path, bomb, small] {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+#[test]
+fn a_part_with_a_non_ascii_capital_is_found() {
+    let path = workbook(3);
+    let target = temp("xlsx");
+    let mut zip = ZipWriter::new(std::fs::File::create(&target).unwrap_or_else(|_| panic!("file")));
+    for (name, bytes) in parts(&path) {
+        let name = name.replace("worksheets/sheet1.xml", "worksheets/\u{dc}bersicht.xml");
+        let bytes = String::from_utf8_lossy(&bytes)
+            .replace("worksheets/sheet1.xml", "worksheets/\u{dc}bersicht.xml")
+            .into_bytes();
+        zip.add(&name, bytes.as_slice()).unwrap_or_else(|_| panic!("add"));
+    }
+    zip.finish().unwrap_or_else(|_| panic!("finish"));
+    let rows = read_all(&target, options(20)).unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    for file in [path, target] {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+#[test]
+fn a_huge_relationships_part_parses_in_linear_time() {
+    let path = workbook(3);
+    let extra = (0..200_000).fold(String::new(), |mut text, index| {
+        let _ = write!(
+            text,
+            "<Relationship Id=\"rX{index}\" Type=\"http://x/custom\" Target=\"custom/{index}.xml\"/>"
+        );
+        text
+    });
+    let big = rewrite(&path, |name, bytes| {
+        if name != "xl/_rels/workbook.xml.rels" {
+            return bytes;
+        }
+        String::from_utf8_lossy(&bytes)
+            .replacen("</Relationships>", &format!("{extra}</Relationships>"), 1)
+            .into_bytes()
+    });
+    let started = std::time::Instant::now();
+    assert!(read_all(&big, options(20)).is_ok());
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(30),
+        "{:?}",
+        started.elapsed()
+    );
+    for file in [path, big] {
         let _ = std::fs::remove_file(file);
     }
 }

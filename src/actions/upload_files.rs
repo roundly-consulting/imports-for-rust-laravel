@@ -14,7 +14,7 @@ use crate::models::{ImportRowResult, ImportSession};
 use crate::registry::Definition;
 use crate::support::temp::TempDir;
 use crate::support::{clock, digests, files, keys, locales, state};
-use crate::zip::{ArchiveEntry, ArchiveLimits, ByteBudget, EntryName, ZipArchive, extract, inspect_archive};
+use crate::zip::{ArchiveEntry, ArchiveLimits, ByteBudget, EntryCap, EntryName, ZipArchive, extract, inspect_archive};
 
 /// Uploads a file batch: files and ZIP archives, each file one future record. An archive is
 /// checked whole before anything is extracted (count, sizes, ratio, names, symlinks, encryption)
@@ -215,7 +215,18 @@ impl UploadFiles {
             };
             let archive_path = path.clone();
             let (zip, entries) = super::blocking(move || {
-                let zip = ZipArchive::open(&archive_path, RejectionReason::ZipInconsistent)?;
+                let max_files = limits.max_files;
+                let refuse = |count: u64| {
+                    FileRejection::with(
+                        RejectionReason::TooManyFiles,
+                        &[("limit", &max_files), ("actual", &count)],
+                    )
+                };
+                let cap = EntryCap {
+                    max: max_files,
+                    refuse: &refuse,
+                };
+                let zip = ZipArchive::open_capped(&archive_path, RejectionReason::ZipInconsistent, Some(&cap))?;
                 let entries = inspect_archive(&zip, &limits)?;
                 Ok((Arc::new(zip), entries))
             })

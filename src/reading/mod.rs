@@ -15,7 +15,7 @@ use crate::enums::{CellType, DelimiterSource, RejectionReason, SourceFormat};
 use crate::error::{FileRejection, ImportsError};
 use crate::xlsx::reader::{XlsxReader, XlsxRows};
 use crate::xlsx::support::CellReference;
-use crate::zip::ZipArchive;
+use crate::zip::{EntryCap, ZipArchive};
 
 /// A data row as read: its 1-based row number and its cells (`None` = empty).
 pub type NumberedRow = (u64, Vec<Option<Cell>>);
@@ -241,6 +241,7 @@ pub(crate) fn detect_format(
     path: &Path,
     max_bytes: u64,
     allow_macro_enabled: bool,
+    max_entries: u64,
 ) -> Result<SourceFormat, FileRejection> {
     let size = std::fs::metadata(path)
         .map_err(|_| FileRejection::new(RejectionReason::Unreadable))?
@@ -259,7 +260,7 @@ pub(crate) fn detect_format(
         .and_then(|file| file.take(65_536).read_to_end(&mut head))
         .map_err(|_| FileRejection::new(RejectionReason::Unreadable))?;
     if head.starts_with(b"PK\x03\x04") {
-        return container(path, allow_macro_enabled);
+        return container(path, allow_macro_enabled, max_entries);
     }
     let reason = if head.starts_with(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
         RejectionReason::LegacyOrEncrypted
@@ -275,8 +276,13 @@ pub(crate) fn detect_format(
     Err(FileRejection::new(reason))
 }
 
-fn container(path: &Path, allow_macro_enabled: bool) -> Result<SourceFormat, FileRejection> {
-    let zip = ZipArchive::open(path, RejectionReason::UnsupportedFormat)?;
+fn container(path: &Path, allow_macro_enabled: bool, max_entries: u64) -> Result<SourceFormat, FileRejection> {
+    let refuse = |_| FileRejection::new(RejectionReason::MalformedSpreadsheet);
+    let cap = EntryCap {
+        max: max_entries,
+        refuse: &refuse,
+    };
+    let zip = ZipArchive::open_capped(path, RejectionReason::UnsupportedFormat, Some(&cap))?;
     let read = |name: &str, max: u64| -> Option<Vec<u8>> {
         let entry = zip.find(name)?;
         let reader = zip.reader(entry, None).ok()?;
@@ -345,7 +351,12 @@ impl SpreadsheetFile {
     /// [`ImportsError::FileRejected`] or [`ImportsError::SheetNotFound`].
     pub fn open(path: impl AsRef<Path>, options: ReadOptions) -> Result<Self, ImportsError> {
         let path = path.as_ref().to_path_buf();
-        let format = detect_format(&path, options.limits.file_size_bytes(), options.allow_macro_enabled)?;
+        let format = detect_format(
+            &path,
+            options.limits.file_size_bytes(),
+            options.allow_macro_enabled,
+            options.max_entries,
+        )?;
         if format == SourceFormat::Xlsx {
             let xlsx = XlsxReader::open(&path, &options)?;
             return Ok(Self {
