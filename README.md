@@ -20,38 +20,73 @@
 
 # Imports for Rust Laravel
 
-Imports for Laravel Rust.
+CSV and XLSX imports for Laravel Rust: downloadable templates, column mapping, a validated preview,
+background commits and undo. Readers and the XLSX writer are built in, hardened against hostile files.
 
 ## Installation
 
 Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
-cargo add imports-for-rust-laravel
+cargo add imports-for-rust-laravel options-for-rust-laravel
 ```
 
 ## Usage
 
-Register the provider, then use the package through its helper:
+Describe one record type in an importer and register it with the provider:
 
 ```rust
-use imports_for_rust_laravel::{ImportsServiceProvider, imports};
+use imports_for_rust_laravel::data::ImportSource;
+use imports_for_rust_laravel::{
+    Field, ImportContext, ImportOperation, ImportRow, ImportTarget, Importer, ImportsError, ImportsServiceProvider,
+    NaturalKey, Ownership, RecordWrite, imports,
+};
 
-Application::configure().with_providers(|providers| {
-    providers.add(ImportsServiceProvider);
-});
+struct AssetsImporter;
 
-// Anywhere in a request, job or command:
-let greeting = imports().await?.greet("Ada").await?;   // "Hello, Ada!", or "Ahoj, Ada!" in sk
+#[async_trait]
+impl Importer for AssetsImporter {
+    fn key(&self) -> String { "assets".into() }
+    fn ownership(&self) -> Ownership { Ownership::column("team_id") }
+    fn target(&self) -> ImportTarget { ImportTarget::of::<Asset>() }
+    fn natural_key(&self) -> Option<NaturalKey> { Some(NaturalKey::by(["asset_tag"])) }
+
+    fn fields(&self) -> Vec<Field> {
+        vec![
+            Field::text("asset_tag").aliases(["tag", "inventory no"]),
+            Field::text("name").required().max(120.0),
+        ]
+    }
+
+    async fn authorize(&self, actor: Option<&ModelRef>, _owner: &ModelRef, _op: ImportOperation) -> bool {
+        actor.is_some()
+    }
+
+    async fn create(&self, row: &ImportRow, context: &ImportContext) -> Result<RecordWrite, ImportsError> {
+        let asset = create!(Asset {
+            team_id: context.owner_id()?,
+            asset_tag: row.text("asset_tag"),
+            name: row.text("name").unwrap_or_default(),
+        })
+        .await?;
+        Ok(RecordWrite::created(asset.id))
+    }
+}
+
+providers.add(OptionsServiceProvider::new());
+providers.add(ImportsServiceProvider::default().importer(AssetsImporter));
 ```
 
-Tests swap in the fake:
+Then upload, preview, commit, and undo if needed:
 
 ```rust
-let fake = Arc::new(ImportsFake::default());
-app.swap_as(fake.clone() as Arc<dyn ImportsApi>);
-// … run the code under test …
-fake.assert_greeted("Ada");
+let mut session = imports().await?.for_owner(ModelRef::of(&team)).by(Some(ModelRef::of(&user)))
+    .upload("assets", ImportSource::path(path, Some("assets.csv"))).await?   // CSV or XLSX
+    .preview(None).await?;   // ≤ 500 rows: checked now; larger files validate on the queue
+
+session.counts().await?;               // valid 47 · invalid 2 · duplicates 1
+let batch = session.commit().await?;   // a background job batch
+batch.rollback().await?;               // later: removes the rows it created, unless edited since
 ```
 
 <!-- roundly-docs:start -->

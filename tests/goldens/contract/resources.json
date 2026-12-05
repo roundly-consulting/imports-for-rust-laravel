@@ -1,0 +1,447 @@
+{
+    "upload": {
+        "data": {
+            "id": 1,
+            "importer": {
+                "key": "assets",
+                "label": "Assets"
+            },
+            "kind": "rows",
+            "status": "mapped",
+            "status_label": "Mapped",
+            "format": "csv",
+            "file": {
+                "name": "assets.csv",
+                "size": 127
+            },
+            "sheet": null,
+            "sheets": [],
+            "delimiter": ",",
+            "header_row": 1,
+            "headers": [
+                "Asset tag",
+                "Name",
+                "Status",
+                "Purchased on"
+            ],
+            "mapping": [
+                {
+                    "column": 0,
+                    "field": "asset_tag"
+                },
+                {
+                    "column": 1,
+                    "field": "name"
+                },
+                {
+                    "column": 2,
+                    "field": "status"
+                },
+                {
+                    "column": 3,
+                    "field": "purchased_on"
+                }
+            ],
+            "mode": "update",
+            "data_rows": 3,
+            "counts": {
+                "total": 0,
+                "valid": 0,
+                "invalid": 0,
+                "duplicates": 0,
+                "duplicates_in_file": 0,
+                "matched": 0,
+                "creates": 0,
+                "updates": 0,
+                "skips": 0,
+                "template_rows": 0,
+                "blank_rows": 0
+            },
+            "progress": {
+                "processed": 0,
+                "total": 3,
+                "percent": 0
+            },
+            "errors": 0,
+            "batch_id": null,
+            "expires_at": "2026-01-17T10:00:00+00:00",
+            "can": {
+                "commit": false,
+                "rollback": false
+            },
+            "owner": {
+                "id": 1,
+                "type": "Team"
+            },
+            "actor": {
+                "id": 1,
+                "type": "User"
+            },
+            "created_at": "2026-01-15T10:00:00+00:00"
+        }
+    },
+    "suggestion": {
+        "data": {
+            "columns": [
+                {
+                    "index": 0,
+                    "header": "Asset tag",
+                    "field": "asset_tag",
+                    "confidence": 1,
+                    "source": "name",
+                    "fuzzy": false
+                },
+                {
+                    "index": 1,
+                    "header": "Name",
+                    "field": "name",
+                    "confidence": 1,
+                    "source": "name",
+                    "fuzzy": false
+                },
+                {
+                    "index": 2,
+                    "header": "Status",
+                    "field": "status",
+                    "confidence": 1,
+                    "source": "name",
+                    "fuzzy": false
+                },
+                {
+                    "index": 3,
+                    "header": "Purchased on",
+                    "field": "purchased_on",
+                    "confidence": 1,
+                    "source": "name",
+                    "fuzzy": false
+                }
+            ],
+            "unmapped_required": [],
+            "ignored_columns": [],
+            "saved_mapping": null,
+            "complete": true
+        }
+    },
+    "preview_run": {
+        "data": {
+            "id": 1,
+            "importer": {
+                "key": "assets",
+                "label": "Assets"
+            },
+            "kind": "rows",
+            "status": "previewed",
+            "status_label": "Ready to review",
+            "format": "csv",
+            "file": {
+                "name": "assets.csv",
+                "size": 127
+            },
+            "sheet": null,
+            "sheets": [],
+            "delimiter": ",",
+            "header_row": 1,
+            "headers": [
+                "Asset tag",
+                "Name",
+                "Status",
+                "Purchased on"
+            ],
+            "mapping": [
+                {
+                    "column": 0,
+                    "field": "asset_tag"
+                },
+                {
+                    "column": 1,
+                    "field": "name"
+                },
+                {
+                    "column": 2,
+                    "field": "status"
+                },
+                {
+                    "column": 3,
+                    "field": "purchased_on"
+                }
+            ],
+            "mode": "update",
+            "data_rows": 3,
+            "counts": {
+                "total": 3,
+                "valid": 1,
+                "invalid": 1,
+                "duplicates": 1,
+                "duplicates_in_file": 0,
+                "matched": 1,
+                "creates": 1,
+                "updates": 1,
+                "skips": 0,
+                "template_rows": 0,
+                "blank_rows": 0
+            },
+            "progress": {
+                "processed": 3,
+                "total": 3,
+                "percent": 100
+            },
+            "errors": 1,
+            "batch_id": null,
+            "expires_at": "2026-01-17T10:00:00+00:00",
+            "can": {
+                "commit": true,
+                "rollback": false
+            },
+            "owner": {
+                "id": 1,
+                "type": "Team"
+            },
+            "actor": {
+                "id": 1,
+                "type": "User"
+            },
+            "created_at": "2026-01-15T10:00:00+00:00"
+        }
+    },
+    "preview": {
+        "data": {
+            "counts": {
+                "total": 3,
+                "valid": 1,
+                "invalid": 1,
+                "duplicates": 1,
+                "duplicates_in_file": 0,
+                "matched": 1,
+                "creates": 1,
+                "updates": 1,
+                "skips": 0,
+                "template_rows": 0,
+                "blank_rows": 0
+            },
+            "plan": {
+                "creates": 1,
+                "updates": 1,
+                "skips": 0
+            },
+            "update_notice": "1 existing record will be updated. Undo removes only records this import creates; updates are not reverted.",
+            "mode": "update",
+            "unmapped_columns": []
+        }
+    },
+    "rows": [
+        {
+            "row": 2,
+            "status": "matched",
+            "outcome": "update",
+            "label": "AST-0001",
+            "errors": [],
+            "match": {
+                "id": 1,
+                "type": "Asset"
+            },
+            "changes": []
+        },
+        {
+            "row": 3,
+            "status": "invalid",
+            "outcome": null,
+            "label": "AST-0002",
+            "errors": [
+                {
+                    "field": "name",
+                    "column": "B",
+                    "code": "required",
+                    "message": "The Name field is required.",
+                    "value": null
+                }
+            ],
+            "match": null,
+            "changes": []
+        },
+        {
+            "row": 4,
+            "status": "valid",
+            "outcome": "create",
+            "label": "AST-0003",
+            "errors": [],
+            "match": null,
+            "changes": []
+        }
+    ],
+    "batch": {
+        "data": {
+            "id": 1,
+            "session_id": 1,
+            "status": "completed",
+            "progress": {
+                "processed": 1,
+                "total": 1,
+                "percent": 100,
+                "phase": "commit"
+            },
+            "summary": {
+                "created": 1,
+                "linked": 0,
+                "updated": 1,
+                "skipped": 0,
+                "failed": 0,
+                "reclassified": 0,
+                "duplicates": 0,
+                "invalid": 1,
+                "duration": 0
+            },
+            "undo_until": "2026-01-22T10:00:00+00:00",
+            "can_rollback": true,
+            "rollback_status": null,
+            "rollback": null,
+            "actor": {
+                "id": 1,
+                "type": "User"
+            }
+        }
+    },
+    "records": [
+        {
+            "row": 2,
+            "action": "updated",
+            "record": {
+                "id": 1,
+                "type": "Asset"
+            },
+            "rolled_back": false,
+            "rollback_outcome": null
+        },
+        {
+            "row": 4,
+            "action": "created",
+            "record": {
+                "id": 2,
+                "type": "Asset"
+            },
+            "rolled_back": false,
+            "rollback_outcome": null
+        }
+    ],
+    "rollback": {
+        "data": {
+            "id": 1,
+            "session_id": 1,
+            "status": "completed",
+            "progress": {
+                "processed": 1,
+                "total": 1,
+                "percent": 100,
+                "phase": "rollback"
+            },
+            "summary": {
+                "created": 1,
+                "linked": 0,
+                "updated": 1,
+                "skipped": 0,
+                "failed": 0,
+                "reclassified": 0,
+                "duplicates": 0,
+                "invalid": 1,
+                "duration": 0
+            },
+            "undo_until": "2026-01-22T10:00:00+00:00",
+            "can_rollback": false,
+            "rollback_status": "rolled_back",
+            "rollback": {
+                "deleted": 1,
+                "handled": 0,
+                "kept_changed": 0,
+                "kept": 0,
+                "linked": 0,
+                "missing": 0,
+                "failed": 0,
+                "kept_records": []
+            },
+            "actor": {
+                "id": 1,
+                "type": "User"
+            }
+        }
+    },
+    "session": {
+        "data": {
+            "id": 1,
+            "importer": {
+                "key": "assets",
+                "label": "Assets"
+            },
+            "kind": "rows",
+            "status": "rolled_back",
+            "status_label": "Undone",
+            "format": "csv",
+            "file": {
+                "name": "assets.csv",
+                "size": 127
+            },
+            "sheet": null,
+            "sheets": [],
+            "delimiter": ",",
+            "header_row": 1,
+            "headers": [
+                "Asset tag",
+                "Name",
+                "Status",
+                "Purchased on"
+            ],
+            "mapping": [
+                {
+                    "column": 0,
+                    "field": "asset_tag"
+                },
+                {
+                    "column": 1,
+                    "field": "name"
+                },
+                {
+                    "column": 2,
+                    "field": "status"
+                },
+                {
+                    "column": 3,
+                    "field": "purchased_on"
+                }
+            ],
+            "mode": "update",
+            "data_rows": 3,
+            "counts": {
+                "total": 3,
+                "valid": 1,
+                "invalid": 1,
+                "duplicates": 1,
+                "duplicates_in_file": 0,
+                "matched": 1,
+                "creates": 1,
+                "updates": 1,
+                "skips": 0,
+                "template_rows": 0,
+                "blank_rows": 0
+            },
+            "progress": {
+                "processed": 3,
+                "total": 3,
+                "percent": 100
+            },
+            "errors": 1,
+            "batch_id": 1,
+            "expires_at": "2026-01-17T10:00:00+00:00",
+            "can": {
+                "commit": false,
+                "rollback": false
+            },
+            "owner": {
+                "id": 1,
+                "type": "Team"
+            },
+            "actor": {
+                "id": 1,
+                "type": "User"
+            },
+            "created_at": "2026-01-15T10:00:00+00:00"
+        }
+    }
+}

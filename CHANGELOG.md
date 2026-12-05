@@ -5,3 +5,17 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
 [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
+### Added
+
+- The Rust twin of `imports-for-laravel` 1.3.0: importers of sheet rows and of files, fields with
+  Laravel's string rules, natural and in-file keys, references and ownership.
+- CSV and XLSX readers (BOM, `sep=`, delimiter sniffing, `fgetcsv` semantics, shared strings, styles,
+  1900/1904 dates) behind a hardened ZIP and XML layer: bounded entries, inflated bytes and rows,
+  zip-slip names refused, no DTD.
+- The public `XlsxWriter`, `SheetLayout` and `InputMessage`, `imports().xlsx(..)`: formula-safe text
+  cells, formats, dropdowns, prompts and hidden sheets; parts byte-identical to the PHP twin's.
+- Templates, mapping suggestions and saved mappings, a validated preview (inline or queued), queued
+  commits in a job batch, cancel, resume and undo, error reports.
+- `ImportsApi` + `ImportsManager` + the `imports()` helper, owner handles, `ImportsFake`,
+  `HasImportSource`, 19 events, the opt-in JSON API, and the `imports:*` commands.

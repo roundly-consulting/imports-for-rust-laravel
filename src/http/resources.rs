@@ -106,6 +106,17 @@ pub(super) fn saved_mapping(mapping: &SavedMapping) -> Value {
     })
 }
 
+/// A float as PHP's `json_encode` writes it: a whole number has no fraction (`1`, not `1.0`).
+fn php_float(value: f64) -> Value {
+    // Whole floats inside ±2^53 are exact integers, so the cast loses nothing.
+    #[allow(clippy::cast_possible_truncation)]
+    if value.is_finite() && value.fract() == 0.0 && value.abs() < 9_007_199_254_740_992.0 {
+        Value::from(value as i64)
+    } else {
+        Value::from(value)
+    }
+}
+
 /// The mapping suggestion (PHP `SessionsController::suggestionArray`).
 pub(super) fn suggestion(suggestion: &MappingSuggestion) -> Value {
     json!({
@@ -113,7 +124,7 @@ pub(super) fn suggestion(suggestion: &MappingSuggestion) -> Value {
             "index": column.index,
             "header": column.header,
             "field": column.field,
-            "confidence": column.confidence,
+            "confidence": php_float(column.confidence),
             "source": column.source.map(super::super::enums::MappingSource::as_str),
             "fuzzy": column.is_fuzzy(),
         })).collect::<Vec<_>>(),
