@@ -849,6 +849,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "enums-for-rust-laravel"
+version = "0.1.0"
+dependencies = [
+ "enums-for-rust-laravel-macros",
+ "laravel-rust",
+ "package-toolkit-for-rust-laravel",
+ "rand 0.10.4",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "enums-for-rust-laravel-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1426,6 +1448,7 @@ dependencies = [
  "crc",
  "crypto-for-rust-laravel",
  "deunicode",
+ "enums-for-rust-laravel",
  "futures-util",
  "hex",
  "imports-for-rust-laravel",
@@ -4594,14 +4617,6 @@ version = "0.1.0"
 
 [[patch.unused]]
 name = "credits-for-rust-laravel"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "enums-for-rust-laravel"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "enums-for-rust-laravel-macros"
 version = "0.1.0"
 
 [[patch.unused]]

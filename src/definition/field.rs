@@ -309,6 +309,17 @@ impl Field {
         })
     }
 
+    /// The cases of an `enums-for-rust-laravel` enum, each value with its label in the current
+    /// locale (PHP: `options(Enum::class)`).
+    #[must_use]
+    pub fn options_of<E: enums_for_rust_laravel::Helpers>(&self) -> Self {
+        self.options(
+            E::CASES
+                .iter()
+                .map(|case| (case.value().to_string(), Label::Text(case.label()))),
+        )
+    }
+
     /// The allowed values, each its own label (PHP: a list).
     #[must_use]
     pub fn values<I, S>(&self, values: I) -> Self

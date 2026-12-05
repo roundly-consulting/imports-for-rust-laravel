@@ -30,6 +30,7 @@ features = ["sqlite", "testing"]
 laravel-rust = { version = "0.2", default-features = false, features = ["database"] }
 package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
 options-for-rust-laravel = { version = "0.1", path = "../options-for-rust-laravel" }
+enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
 crypto-for-rust-laravel = { version = "0.1", path = "../crypto-for-rust-laravel" }
 crc = "3"
 deunicode = "1"

@@ -195,6 +195,21 @@ fn a_whole_decimal_read_as_an_integer_is_no_change() {
     assert_eq!(diff[0].to.as_deref(), Some("5.50"));
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, enums_for_rust_laravel::Helpers)]
+#[serde(rename_all = "snake_case")]
+enum Condition {
+    BrandNew,
+    Used,
+}
+
+#[test]
+fn choice_options_come_from_an_enum() {
+    let field = Field::choice("condition").options_of::<Condition>();
+    assert_eq!(field.option_values(), vec!["brand_new".to_owned(), "used".to_owned()]);
+    assert_eq!(field.option_label("used", Some("en")), "Used");
+    assert_eq!(field.option_label("brand_new", Some("en")), "Brand New");
+}
+
 #[test]
 fn the_field_builder_keeps_every_setting() {
     let field = Field::text("name")
