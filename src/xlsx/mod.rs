@@ -7,3 +7,6 @@ mod writer;
 
 pub use support::{CellReference, SerialDate};
 pub use writer::{CellValue, ColumnFormat, InputMessage, SheetLayout, XlsxWriter};
+
+#[cfg(test)]
+mod hostile;

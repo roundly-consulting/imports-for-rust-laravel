@@ -132,12 +132,34 @@ fn read_at(file: &mut File, offset: u64, length: usize) -> io::Result<Vec<u8>> {
     Ok(buffer)
 }
 
-/// The decoded form of a name: UTF-8 when valid, else each byte as Latin-1 (never lossy for
-/// comparisons).
+/// Code page 437's upper half (`0x80`–`0xFF`), as libzip maps it to Unicode.
+const CP437_HIGH: [char; 128] = [
+    'Ç', 'ü', 'é', 'â', 'ä', 'à', 'å', 'ç', 'ê', 'ë', 'è', 'ï', 'î', 'ì', 'Ä', 'Å', //
+    'É', 'æ', 'Æ', 'ô', 'ö', 'ò', 'û', 'ù', 'ÿ', 'Ö', 'Ü', '¢', '£', '¥', '₧', 'ƒ', //
+    'á', 'í', 'ó', 'ú', 'ñ', 'Ñ', 'ª', 'º', '¿', '⌐', '¬', '½', '¼', '¡', '«', '»', //
+    '░', '▒', '▓', '│', '┤', '╡', '╢', '╖', '╕', '╣', '║', '╗', '╝', '╜', '╛', '┐', //
+    '└', '┴', '┬', '├', '─', '┼', '╞', '╟', '╚', '╔', '╩', '╦', '╠', '═', '╬', '╧', //
+    '╨', '╤', '╥', '╙', '╘', '╒', '╓', '╫', '╪', '┘', '┌', '█', '▄', '▌', '▐', '▀', //
+    'α', 'ß', 'Γ', 'π', 'Σ', 'σ', 'µ', 'τ', 'Φ', 'Θ', 'Ω', 'δ', '∞', 'φ', 'ε', '∩', //
+    '≡', '±', '≥', '≤', '⌠', '⌡', '÷', '≈', '°', '∙', '·', '√', 'ⁿ', '²', '■', '\u{a0}',
+];
+
+/// The decoded form of a name, as libzip guesses it: UTF-8 when valid, else code page 437 (the
+/// encoding of archives from before the UTF-8 flag). Control bytes stay as they are: such names
+/// are refused before they are shown.
 fn decode_name(raw: &[u8]) -> String {
     match std::str::from_utf8(raw) {
         Ok(name) => name.to_owned(),
-        Err(_) => raw.iter().map(|byte| char::from(*byte)).collect(),
+        Err(_) => raw
+            .iter()
+            .map(|byte| {
+                if *byte < 0x80 {
+                    char::from(*byte)
+                } else {
+                    CP437_HIGH[usize::from(*byte - 0x80)]
+                }
+            })
+            .collect(),
     }
 }
 
