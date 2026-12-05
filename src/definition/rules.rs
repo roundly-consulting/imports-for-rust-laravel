@@ -7,13 +7,20 @@
 //! other rule when the importer registers, so no rule is silently ignored.
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use package_toolkit_for_rust_laravel::translation;
 use regex::Regex;
 
 use super::value::FieldValue;
 use crate::values::numbers;
+
+// Laravel's `alpha*` patterns: letters with their combining marks (`[\\pL\\pM]`), so text in NFD passes.
+static ALPHA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\A[\pL\pM]+\z").unwrap_or_else(|_| unreachable!()));
+static ALPHA_NUM: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\A[\pL\pM\pN]+\z").unwrap_or_else(|_| unreachable!()));
+static ALPHA_DASH: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\A[\pL\pM\pN_-]+\z").unwrap_or_else(|_| unreachable!()));
 
 /// A custom check: `Err(message)` fails the cell with that message.
 pub type CustomCheck = Arc<dyn Fn(&FieldValue) -> Result<(), String> + Send + Sync>;
@@ -27,7 +34,7 @@ pub enum Rule {
     Nullable,
     /// `string`.
     String,
-    /// `email` (any variant: `email:rfc`, …).
+    /// `email` or `email:rfc` (the other variants are refused at registration).
     Email,
     /// `numeric`.
     Numeric,
@@ -63,8 +70,8 @@ pub enum Rule {
     Digits(usize),
     /// `digits_between:min,max`.
     DigitsBetween(usize, usize),
-    /// `url`.
-    Url,
+    /// `url`, or `url:https,…` with the schemes allowed (lower-cased).
+    Url(Vec<String>),
     /// `uuid`.
     Uuid,
     /// `ulid`.
@@ -135,7 +142,7 @@ impl Rule {
             "required" if parameters.is_empty() => Self::Required,
             "nullable" if parameters.is_empty() => Self::Nullable,
             "string" if parameters.is_empty() => Self::String,
-            "email" => Self::Email,
+            "email" if parameters.is_empty() || parameters.trim().eq_ignore_ascii_case("rfc") => Self::Email,
             "numeric" if parameters.is_empty() => Self::Numeric,
             "integer" if parameters.is_empty() => Self::Integer,
             "boolean" | "bool" if parameters.is_empty() => Self::Boolean,
@@ -165,7 +172,12 @@ impl Rule {
                 },
                 None => unsupported(),
             },
-            "url" => Self::Url,
+            "url" => Self::Url(
+                list()
+                    .into_iter()
+                    .map(|scheme| scheme.trim().to_ascii_lowercase())
+                    .collect(),
+            ),
             "uuid" if parameters.is_empty() => Self::Uuid,
             "ulid" if parameters.is_empty() => Self::Ulid,
             "starts_with" if !parameters.is_empty() => Self::StartsWith(list()),
@@ -201,7 +213,7 @@ impl Rule {
             Self::AlphaDash => "alphadash",
             Self::Digits(_) => "digits",
             Self::DigitsBetween(..) => "digitsbetween",
-            Self::Url => "url",
+            Self::Url(_) => "url",
             Self::Uuid => "uuid",
             Self::Ulid => "ulid",
             Self::StartsWith(_) => "startswith",
@@ -239,19 +251,54 @@ fn php_regex(pattern: &str) -> Option<Regex> {
     let body = &rest[..end];
     let flags = &rest[end + close.len_utf8()..];
     let mut inline = String::new();
+    let mut unicode = false;
     for flag in flags.chars() {
         match flag {
             'i' | 'm' | 's' | 'x' => inline.push(flag),
-            'u' | 'D' => {}
+            'u' => unicode = true,
+            'D' => {}
             _ => return None,
         }
     }
+    // PCRE's `\d \w \s \b` are ASCII unless the `u` flag turns on Unicode properties.
+    let body = if unicode { body.to_owned() } else { ascii_classes(body) };
     let source = if inline.is_empty() {
-        body.to_owned()
+        body
     } else {
         format!("(?{inline}){body}")
     };
     Regex::new(&source).ok()
+}
+
+/// `body` with PCRE's shorthand classes spelled out in ASCII, as PCRE reads them without `u`.
+fn ascii_classes(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut chars = body.chars();
+    while let Some(character) = chars.next() {
+        if character != '\\' {
+            out.push(character);
+            continue;
+        }
+        let Some(escaped) = chars.next() else {
+            out.push(character);
+            break;
+        };
+        match escaped {
+            'd' => out.push_str("[0-9]"),
+            'D' => out.push_str("[^0-9]"),
+            'w' => out.push_str("[0-9A-Za-z_]"),
+            'W' => out.push_str("[^0-9A-Za-z_]"),
+            's' => out.push_str("[\\t\\n\\x0B\\x0C\\r ]"),
+            'S' => out.push_str("[^\\t\\n\\x0B\\x0C\\r ]"),
+            'b' => out.push_str("(?-u:\\b)"),
+            'B' => out.push_str("(?-u:\\B)"),
+            other => {
+                out.push('\\');
+                out.push(other);
+            }
+        }
+    }
+    out
 }
 
 /// What a size rule compares: a number (the field has a numeric rule) or characters.
@@ -272,6 +319,13 @@ pub(crate) fn check(rules: &[Rule], value: Option<&FieldValue>, label: &str, loc
         Measure::Text
     };
     let nullable = rules.iter().any(|rule| matches!(rule, Rule::Nullable));
+    // `required` is implicit in Laravel: it runs on a missing value even beside `nullable`.
+    if value.is_none()
+        && nullable
+        && let Some(required) = rules.iter().find(|rule| matches!(rule, Rule::Required))
+    {
+        return Some(fail(required, label, locale, &[], measure));
+    }
     for rule in rules {
         let Some(value) = value else {
             if matches!(rule, Rule::Required) {
@@ -368,11 +422,9 @@ fn failure(rule: &Rule, value: &FieldValue, measure: Measure) -> Option<Failure>
         Rule::NotIn(list) => passes(!list.contains(&text)),
         Rule::Regex(pattern) => passes(scalar(value) && pattern.is_match(&text)),
         Rule::NotRegex(pattern) => passes(scalar(value) && !pattern.is_match(&text)),
-        Rule::Alpha => passes(scalar(value) && !text.is_empty() && text.chars().all(char::is_alphabetic)),
-        Rule::AlphaNum => passes(scalar(value) && !text.is_empty() && text.chars().all(char::is_alphanumeric)),
-        Rule::AlphaDash => passes(
-            scalar(value) && !text.is_empty() && text.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_'),
-        ),
+        Rule::Alpha => passes(scalar(value) && ALPHA.is_match(&text)),
+        Rule::AlphaNum => passes(scalar(value) && ALPHA_NUM.is_match(&text)),
+        Rule::AlphaDash => passes(scalar(value) && ALPHA_DASH.is_match(&text)),
         Rule::Digits(length) => {
             let ok = text.bytes().all(|byte| byte.is_ascii_digit()) && text.len() == *length;
             if ok {
@@ -392,7 +444,7 @@ fn failure(rule: &Rule, value: &FieldValue, measure: Measure) -> Option<Failure>
                 Some(Failure::Rule(vec![("min", low.to_string()), ("max", high.to_string())]))
             }
         }
-        Rule::Url => passes(value.as_str().is_some_and(is_url)),
+        Rule::Url(schemes) => passes(value.as_str().is_some_and(|text| is_url(text, schemes))),
         Rule::Uuid => passes(is_uuid(&text)),
         Rule::Ulid => passes(
             text.len() == 26
@@ -502,11 +554,15 @@ fn is_email(text: &str) -> bool {
     local_ok && domain_ok
 }
 
-/// A URL with a scheme and a host, as Laravel's `url` rule needs.
-fn is_url(text: &str) -> bool {
+/// A URL with a scheme and a host, as Laravel's `url` rule needs; with `url:https,…` the scheme
+/// must be one of those listed (case-insensitive, as Laravel's pattern).
+fn is_url(text: &str, schemes: &[String]) -> bool {
     let Some((scheme, rest)) = text.split_once("://") else {
         return false;
     };
+    if !schemes.is_empty() && !schemes.iter().any(|allowed| allowed.eq_ignore_ascii_case(scheme)) {
+        return false;
+    }
     let scheme_ok = scheme.chars().next().is_some_and(|first| first.is_ascii_alphabetic())
         && scheme
             .chars()
@@ -551,7 +607,7 @@ fn fail(
         Rule::AlphaDash => "alpha_dash",
         Rule::Digits(_) => "digits",
         Rule::DigitsBetween(..) => "digits_between",
-        Rule::Url => "url",
+        Rule::Url(_) => "url",
         Rule::Uuid => "uuid",
         Rule::Ulid => "ulid",
         Rule::StartsWith(_) => "starts_with",
@@ -661,6 +717,66 @@ mod tests {
         );
         assert!(matches!(Rule::parse("exists:users,id"), Rule::Unsupported(_)));
         assert!(matches!(Rule::parse("after:today"), Rule::Unsupported(_)));
+    }
+
+    #[test]
+    fn regex_classes_are_ascii_without_the_u_flag() {
+        let arabic = || Some(FieldValue::from("\u{663}\u{663}"));
+        let code = |rules: &[&str], value: Option<FieldValue>| run(rules, value).map(|(code, _)| code);
+        assert_eq!(code(&["regex:/^\\d+$/"], arabic()), Some("regex".into()));
+        assert_eq!(code(&["regex:/^\\d+$/u"], arabic()), None);
+        assert_eq!(code(&["regex:/^[\\d-]+$/"], arabic()), Some("regex".into()));
+        assert_eq!(code(&["regex:/^[\\d-]+$/"], Some("1-2".into())), None);
+        assert_eq!(code(&["regex:/^\\w+$/"], Some("\u{e9}".into())), Some("regex".into()));
+        assert_eq!(code(&["regex:/^\\w+$/u"], Some("\u{e9}".into())), None);
+        assert_eq!(
+            code(&["regex:/^a\\sb$/"], Some("a\u{2003}b".into())),
+            Some("regex".into())
+        );
+        assert_eq!(code(&["regex:/^a\\sb$/"], Some("a b".into())), None);
+        assert_eq!(code(&["regex:/^\\D\\W\\S$/"], Some("1 b".into())), Some("regex".into()));
+        assert_eq!(code(&["regex:/^\\D\\W\\S$/"], Some("a-b".into())), None);
+        assert_eq!(code(&["regex:/\\bx\\b/"], Some("\u{e9}x\u{e9}".into())), None);
+        assert_eq!(code(&["regex:/^\\\\d$/"], Some("\\d".into())), None);
+        assert_eq!(code(&["not_regex:/\\d/"], arabic()), None);
+    }
+
+    #[test]
+    fn rule_parameters_are_honoured_or_refused() {
+        let code = |rules: &[&str], value: &str| run(rules, Some(value.into())).map(|(code, _)| code);
+        assert_eq!(code(&["url:https"], "http://example.com"), Some("url".into()));
+        assert_eq!(code(&["url:https"], "https://example.com"), None);
+        assert_eq!(code(&["url:http,https"], "HTTP://example.com"), None);
+        assert_eq!(code(&["url"], "ftp://example.com"), None);
+        assert!(matches!(Rule::parse("email"), Rule::Email));
+        assert!(matches!(Rule::parse("email:rfc"), Rule::Email));
+        for variant in [
+            "email:dns",
+            "email:strict",
+            "email:filter",
+            "email:rfc,dns",
+            "email:spoof",
+        ] {
+            assert!(matches!(Rule::parse(variant), Rule::Unsupported(_)), "{variant}");
+        }
+    }
+
+    #[test]
+    fn required_beats_nullable_and_letters_take_their_marks() {
+        assert_eq!(
+            run(&["nullable", "string", "required"], None).map(|(code, _)| code),
+            Some("required".into())
+        );
+        assert_eq!(run(&["nullable", "string"], None), None);
+        let nfd = || Some(FieldValue::from("e\u{301}"));
+        assert_eq!(run(&["alpha"], nfd()), None);
+        assert_eq!(run(&["alpha_num"], nfd()), None);
+        assert_eq!(run(&["alpha_dash"], nfd()), None);
+        assert_eq!(run(&["alpha_num"], Some("a\u{663}".into())), None);
+        assert_eq!(
+            run(&["alpha"], Some("a1".into())).map(|(code, _)| code),
+            Some("alpha".into())
+        );
     }
 
     #[test]
