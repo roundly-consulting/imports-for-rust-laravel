@@ -30,11 +30,10 @@ Requires Rust 1.99 and Laravel Rust 0.2.
 ```bash
 cargo add imports-for-rust-laravel
 cargo add options-for-rust-laravel
-cargo add package-toolkit-for-rust-laravel
 ```
 
-The options crate stores saved mappings; the toolkit gives your code `ModelRef` and `async_trait`,
-which the crate doesn't re-export.
+The options crate stores saved mappings. `ModelRef` and `async_trait` are re-exported at the crate
+root.
 The crate's `sqlite`, `postgres` and `mysql` features are for standalone builds, tests and docs.rs
 only: the host's own `laravel-rust` driver feature (`database-sqlite`, `database-postgres` or
 `database-mysql`) completes the build.

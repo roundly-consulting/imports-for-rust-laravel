@@ -46,6 +46,9 @@ pub use fake::{ImportsFake, Operation, RecordedOperation};
 pub use handles::{BatchHandle, ImporterHandle, Importers, OwnerImports, RowQuery, SavedMappingsHandle, SessionHandle};
 pub use manager::ImportsManager;
 pub use mapping::{ColumnMapping, MappingSuggestion, SuggestedColumn, normalize_header};
+/// For your own `ImportSource`/owner resolvers and host references.
+pub use package_toolkit_for_rust_laravel::async_trait;
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey, RenderReference};
 pub use provider::ImportsServiceProvider;
 pub use reading::{Cell, NumberedRow, ReadOptions, Rows, SheetInfo, SheetSelector, SpreadsheetFile};
 pub use registry::{Definition, Registry};
@@ -64,9 +67,10 @@ pub const NAMESPACE: &str = "imports";
 ///
 /// # Errors
 ///
-/// When the provider isn't registered.
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside an
+/// application, or when the provider isn't registered.
 pub async fn imports() -> laravel::Result<laravel::container::Inject<dyn ImportsApi>> {
-    laravel::resolve::<dyn ImportsApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn ImportsApi>().await
 }
 
 #[cfg(test)]

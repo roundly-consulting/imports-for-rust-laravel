@@ -208,7 +208,7 @@ impl ImportSessionFactory {
     #[must_use]
     pub fn owner(self, owner: &ModelRef) -> Self {
         let kind = owner.kind.clone();
-        let id = owner.id.to_string().parse::<i64>().unwrap_or_default();
+        let id = owner.int_key().unwrap_or_default();
         self.state(move |row, _| row.owner_type(&kind).owner_id(id))
     }
 

@@ -177,10 +177,11 @@ struct Scope {
 
 async fn scope<U: ApiUser>(request: &Request) -> Result<Scope, ImportsError> {
     let actor = request.user::<U>().await?.map(|user| ModelRef::of(&user));
-    let resolver: Arc<dyn ResolvesImportOwner> = match laravel::resolve::<dyn ResolvesImportOwner>().await {
-        Ok(resolver) => resolver.into(),
-        Err(_) => Arc::new(AuthenticatedUserOwner),
-    };
+    let resolver: Arc<dyn ResolvesImportOwner> =
+        match package_toolkit_for_rust_laravel::app::resolve::<dyn ResolvesImportOwner>().await {
+            Ok(resolver) => resolver.into(),
+            Err(_) => Arc::new(AuthenticatedUserOwner),
+        };
     let owner = resolver
         .resolve(request, actor.as_ref())
         .await?

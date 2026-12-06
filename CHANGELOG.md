@@ -8,6 +8,7 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
 
 ### Added
 
+- `ModelRef`, `RefKey`, `RenderReference` and `async_trait` re-exported at the crate root.
 - The Rust twin of `imports-for-laravel` 1.3.0: importers of sheet rows and of files, fields with
   Laravel's string rules, natural and in-file keys, references and ownership.
 - CSV and XLSX readers (BOM, `sep=`, delimiter sniffing, `fgetcsv` semantics, shared strings, styles,
@@ -19,3 +20,8 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
   commits in a job batch, cancel, resume and undo, error reports.
 - `ImportsApi` + `ImportsManager` + the `imports()` helper, owner handles, `ImportsFake`,
   `HasImportSource`, 19 events, the opt-in JSON API, and the `imports:*` commands.
+
+### Fixed
+
+- `imports()` and the container lookups return an error outside an application instead of
+  panicking; key checks use the toolkit's canonical parser.

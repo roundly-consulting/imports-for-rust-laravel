@@ -60,12 +60,16 @@ pub use upload_import::UploadImport;
 
 /// The registered importers.
 pub(crate) async fn registry() -> Result<Arc<Registry>, ImportsError> {
-    Ok(laravel::resolve::<Registry>().await?.into())
+    Ok(package_toolkit_for_rust_laravel::app::resolve::<Registry>()
+        .await?
+        .into())
 }
 
 /// The owner scope.
 pub(crate) async fn owner_scope() -> Result<Arc<dyn OwnerScope>, ImportsError> {
-    Ok(laravel::resolve::<dyn OwnerScope>().await?.into())
+    Ok(package_toolkit_for_rust_laravel::app::resolve::<dyn OwnerScope>()
+        .await?
+        .into())
 }
 
 /// What an importer callback knows about the session.
