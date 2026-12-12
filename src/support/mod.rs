@@ -7,6 +7,7 @@ pub(crate) mod doctor;
 pub(crate) mod files;
 pub(crate) mod json;
 pub(crate) mod keys;
+pub(crate) mod keyset;
 pub(crate) mod labels;
 pub(crate) mod ledger;
 pub(crate) mod locales;

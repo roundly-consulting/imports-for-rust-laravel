@@ -57,6 +57,11 @@ impl SweepImports {
             let Some(tail) = sessions.last() else {
                 break;
             };
+            crate::support::keyset::advanced(
+                "import_sessions",
+                last.as_ref(),
+                sessions.iter().map(|session| &session.id),
+            )?;
             last = Some(tail.id);
             for session in sessions {
                 if guarded(expire(session)).await == Some(true) {
