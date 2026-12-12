@@ -52,11 +52,11 @@ impl UploadFiles {
     #[allow(clippy::too_many_lines)]
     pub async fn execute(&self, data: UploadFilesData) -> Result<ImportSession, ImportsError> {
         let importer = super::registry().await?.files(&data.importer)?;
-        let owner_id = keys::big_int(&data.owner, "owner")?;
+        let owner_id = keys::host(&data.owner, "owner")?;
         let actor_id = data
             .actor
             .as_ref()
-            .map(|actor| keys::big_int(actor, "actor"))
+            .map(|actor| keys::host(actor, "actor"))
             .transpose()?;
         state::check(
             &Definition::Files(importer.clone()),

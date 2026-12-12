@@ -45,7 +45,7 @@ impl ResumeImport {
         if session.file_pruned_at.is_some() || disk.missing(&session.file_path).await? || working_missing {
             return Err(ImportsError::State(StateProblem::FilePruned));
         }
-        let actor_id = actor.map(|actor| keys::big_int(actor, "actor")).transpose()?;
+        let actor_id = actor.map(|actor| keys::host(actor, "actor")).transpose()?;
         state::acquire(
             &mut session,
             &[SessionStatus::Failed, SessionStatus::Cancelled],

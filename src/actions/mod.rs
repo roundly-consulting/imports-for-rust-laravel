@@ -77,7 +77,7 @@ pub(crate) fn context(
     session: &ImportSession,
     definition: &Definition,
     actor: Option<&ModelRef>,
-    batch_id: Option<i64>,
+    batch_id: Option<crate::ImportId>,
     scope: Arc<dyn OwnerScope>,
 ) -> ImportContext {
     ImportContext {

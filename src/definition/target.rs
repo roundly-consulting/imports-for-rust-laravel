@@ -165,6 +165,20 @@ impl Record {
         }
     }
 
+    /// The record's key as the build's [`RecordKey`](crate::RecordKey), when it spells one
+    /// canonically.
+    #[must_use]
+    pub fn record_key(&self) -> Option<crate::RecordKey> {
+        self.key_as()
+    }
+
+    /// The record's key as `K` (`i64`, `Uuid` or `Ulid`), when it spells one canonically: for a
+    /// referenced model keyed unlike the imported records.
+    #[must_use]
+    pub fn key_as<K: crate::ImportKey>(&self) -> Option<K> {
+        K::from_ref(&self.key())
+    }
+
     /// The reference to the record.
     #[must_use]
     pub fn reference(&self) -> ModelRef {
@@ -239,12 +253,26 @@ fn read(row: &AnyRow, index: usize) -> Value {
     Value::Null
 }
 
-/// A key bound to a query: an integer as an integer.
-pub(crate) fn bind_key(key: &RefKey) -> Expr {
-    match key {
-        RefKey::Int(id) => id.into_expr(),
-        RefKey::String(id) => id.clone().into_expr(),
+/// A key bound to a query as the build's `K` (`i64`, `Uuid` or `Ulid`), so PostgreSQL compares a
+/// `uuid` column with a `uuid`; a key `K` can't read binds as given (it then matches no row).
+fn bind_as<K: crate::ImportKey + IntoExpr>(key: &RefKey) -> Expr {
+    match K::from_ref(key) {
+        Some(typed) => typed.into_expr(),
+        None => match key {
+            RefKey::Int(id) => id.into_expr(),
+            RefKey::String(id) => id.clone().into_expr(),
+        },
     }
+}
+
+/// A record key bound to a query, as the build's [`RecordKey`](crate::RecordKey).
+pub(crate) fn bind_key(key: &RefKey) -> Expr {
+    bind_as::<crate::RecordKey>(key)
+}
+
+/// An owner key bound to a query, as the build's [`HostKey`](crate::HostKey).
+pub(crate) fn bind_owner_key(key: &RefKey) -> Expr {
+    bind_as::<crate::HostKey>(key)
 }
 
 /// `column = key`.

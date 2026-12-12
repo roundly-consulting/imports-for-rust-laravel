@@ -37,8 +37,8 @@ async fn reference(role: &str, model: Option<ModelRef>) -> Result<Value, Imports
 }
 
 /// A record reference from its stored morph pair: no query, so a deleted record keeps rendering.
-pub(super) async fn record(kind: &str, id: i64) -> Result<Value, ImportsError> {
-    reference(RECORD_ROLE, Some(ModelRef::new(kind, RefKey::Int(id)))).await
+pub(super) async fn record(kind: &str, id: crate::RecordKey) -> Result<Value, ImportsError> {
+    reference(RECORD_ROLE, Some(ModelRef::new(kind, RefKey::from(id)))).await
 }
 
 /// A paginated collection as PHP's resource collection renders it: `data`, `links`, `meta`.

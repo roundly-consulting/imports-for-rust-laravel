@@ -67,7 +67,7 @@ fn rows() -> Vec<Vec<CellValue>> {
     ]
 }
 
-async fn existing(team: i64) -> laravel::Result<Invitation> {
+async fn existing(team: imports_for_rust_laravel::HostKey) -> laravel::Result<Invitation> {
     create!(Invitation {
         team_id: team,
         email: "Existing@example.com".to_owned(),

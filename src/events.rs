@@ -158,7 +158,7 @@ pub struct MappingSaved {
     /// The mapping as stored.
     pub mapping: SavedMapping,
     /// The session it came from.
-    pub session_id: Option<i64>,
+    pub session_id: Option<crate::ImportId>,
 }
 
 /// A saved mapping was deleted.

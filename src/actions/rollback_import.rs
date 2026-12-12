@@ -35,7 +35,7 @@ impl RollbackImport {
         let mut session = state::fresh(batch.session_id).await?;
         let definition = super::registry().await?.find(&session.importer)?;
         state::check(&definition, actor, &session.owner(), ImportOperation::Rollback).await?;
-        let actor_id = actor.map(|actor| keys::big_int(actor, "actor")).transpose()?;
+        let actor_id = actor.map(|actor| keys::host(actor, "actor")).transpose()?;
         if batch.rollback_status == Some(RollbackStatus::RolledBack) {
             return Ok(batch);
         }
@@ -67,7 +67,7 @@ impl RollbackImport {
         {
             laravel::report(error);
         }
-        let ids: Vec<i64> = ImportedRecord::query()
+        let ids: Vec<crate::ImportId> = ImportedRecord::query()
             .filter(ImportedRecord::batch_id.eq(batch.id))
             .filter(ImportedRecord::action.eq(RecordAction::Created))
             .filter(ImportedRecord::rolled_back_at.is_null())
@@ -79,7 +79,7 @@ impl RollbackImport {
             .collect();
         let config = ImportsConfig::current();
         let size = usize::try_from(config.chunk_size.get()).unwrap_or(500).max(1);
-        let ranges: Vec<(i64, i64)> = ids
+        let ranges: Vec<(crate::ImportId, crate::ImportId)> = ids
             .chunks(size)
             .filter_map(|chunk| Some((*chunk.first()?, *chunk.last()?)))
             .collect();

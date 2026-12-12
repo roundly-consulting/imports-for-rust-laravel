@@ -22,6 +22,19 @@ postgres = ["laravel-rust/database-postgres", "package-toolkit-for-rust-laravel/
 mysql = ["laravel-rust/database-mysql", "package-toolkit-for-rust-laravel/mysql", "options-for-rust-laravel/mysql"]
 ## `SpreadsheetFactory`: CSV, XLSX and ZIP uploads for tests.
 testing = []
+## Owners and actors keyed by UUID (`IMPORTS_KEY_TYPE=uuid`); saved mappings are owner-scoped
+## options, so options takes the same key type. Imported records follow unless a record feature
+## below says otherwise.
+uuid-keys = ["options-for-rust-laravel/uuid-keys"]
+## Owners and actors keyed by ULID (`IMPORTS_KEY_TYPE=ulid`).
+ulid-keys = ["options-for-rust-laravel/ulid-keys"]
+## Imported records keyed by integer, UUID or ULID whatever the owners are (`IMPORTS_RECORD_KEY_TYPE`).
+bigint-record-keys = []
+uuid-record-keys = []
+ulid-record-keys = []
+## The package tables' own key as a version 7 UUID / ULID (`IMPORTS_PRIMARY_KEY_TYPE`).
+uuid-ids = []
+ulid-ids = []
 
 [package.metadata.docs.rs]
 features = ["sqlite", "testing"]

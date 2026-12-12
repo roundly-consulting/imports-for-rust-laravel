@@ -73,13 +73,13 @@ async fn cancelled(attempt: &Attempt) -> laravel::Result<bool> {
 /// dispatcher holds a cache lock (`imports:validate:<session>:<version>`) until it finishes.
 #[derive(Debug, Clone, Queueable)]
 pub(crate) struct ValidatePreviewJob {
-    pub(crate) session_id: i64,
+    pub(crate) session_id: crate::ImportId,
     pub(crate) version: i64,
 }
 
 impl ValidatePreviewJob {
     /// The unique lock of a session's preview version, held at most `abandon_after`.
-    pub(crate) fn lock(session_id: i64, version: i64) -> Result<laravel::cache::Lock, ImportsError> {
+    pub(crate) fn lock(session_id: crate::ImportId, version: i64) -> Result<laravel::cache::Lock, ImportsError> {
         let config = ImportsConfig::current();
         let hold = i64::try_from(config.abandon_after()?.as_secs())
             .unwrap_or(i64::MAX)
@@ -113,7 +113,7 @@ impl ValidatePreviewJob {
 /// was cancelled; a retry of a committed chunk is a no-op (the chunk claims the batch row).
 #[derive(Debug, Clone, Queueable)]
 pub(crate) struct CommitChunkJob {
-    pub(crate) batch_id: i64,
+    pub(crate) batch_id: crate::ImportId,
     pub(crate) index: i64,
     pub(crate) first: bool,
 }
@@ -134,9 +134,9 @@ impl CommitChunkJob {
 #[allow(clippy::struct_field_names)]
 #[derive(Debug, Clone, Queueable)]
 pub(crate) struct RollbackChunkJob {
-    pub(crate) batch_id: i64,
-    pub(crate) from_id: i64,
-    pub(crate) to_id: i64,
+    pub(crate) batch_id: crate::ImportId,
+    pub(crate) from_id: crate::ImportId,
+    pub(crate) to_id: crate::ImportId,
 }
 
 #[job(name = "imports.rollback-chunk", tries = 100, timeout = 86_400.seconds())]
@@ -153,7 +153,7 @@ impl RollbackChunkJob {
 /// The commit batch's end: `finally` closes it (cancelled or completed), `catch` fails it.
 #[derive(Debug, Clone, Queueable)]
 pub(crate) struct CommitFinished {
-    pub(crate) batch_id: i64,
+    pub(crate) batch_id: crate::ImportId,
 }
 
 #[callback]
@@ -182,7 +182,7 @@ impl CommitFinished {
 /// The undo batch's end.
 #[derive(Debug, Clone, Queueable)]
 pub(crate) struct RollbackFinished {
-    pub(crate) batch_id: i64,
+    pub(crate) batch_id: crate::ImportId,
 }
 
 #[callback]

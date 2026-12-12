@@ -264,7 +264,7 @@ impl OwnerImports {
             Some(id) => {
                 let sessions = ImportSession::query()
                     .filter(ImportSession::owner_type.eq(self.owner.kind.clone()))
-                    .filter(ImportSession::owner_id.eq(keys::big_int(&self.owner, "owner")?))
+                    .filter(ImportSession::owner_id.eq(keys::host(&self.owner, "owner")?))
                     .select_column(ImportSession::id);
                 ImportBatch::query()
                     .filter(ImportBatch::id.eq(id))
@@ -306,7 +306,7 @@ impl OwnerImports {
 
     /// Every session of this owner: the scoping boundary, before any authorization.
     fn scope(&self) -> Builder<ImportSession> {
-        let id = keys::big_int(&self.owner, "owner").unwrap_or(0);
+        let id = keys::host(&self.owner, "owner").unwrap_or_default();
         ImportSession::not_trashed()
             .filter(ImportSession::owner_type.eq(self.owner.kind.clone()))
             .filter(ImportSession::owner_id.eq(id))
@@ -349,7 +349,7 @@ impl SessionHandle {
 
     /// The id.
     #[must_use]
-    pub const fn id(&self) -> i64 {
+    pub const fn id(&self) -> crate::ImportId {
         self.session.id
     }
 
@@ -739,7 +739,7 @@ impl BatchHandle {
 
     /// The id.
     #[must_use]
-    pub const fn id(&self) -> i64 {
+    pub const fn id(&self) -> crate::ImportId {
         self.batch.id
     }
 

@@ -1,6 +1,9 @@
 //! The PHP twin's contract fixtures: the schema. The readers, writers and value helpers are
 //! checked against the other fixtures from inside the crate (`src/goldens.rs`).
 
+// The PHP fixtures are integer-keyed: these run in the bigint build only.
+#![cfg(all(user_keys = "bigint", record_keys = "bigint", primary_ids = "bigint"))]
+
 mod common;
 
 use laravel::testing::prelude::*;

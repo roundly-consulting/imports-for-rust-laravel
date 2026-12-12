@@ -12,17 +12,17 @@ use crate::models::ImportSession;
 #[model(table = "import_batches")]
 pub struct ImportBatch {
     /// The key.
-    pub id: i64,
+    pub id: crate::ImportId,
     /// The session committed.
-    pub session_id: i64,
+    pub session_id: crate::ImportId,
     /// Who committed.
     pub actor_type: Option<String>,
     /// Who committed (key).
-    pub actor_id: Option<i64>,
+    pub actor_id: Option<crate::HostKey>,
     /// Who started the undo.
     pub rollback_actor_type: Option<String>,
     /// Who started the undo (key).
-    pub rollback_actor_id: Option<i64>,
+    pub rollback_actor_id: Option<crate::HostKey>,
     /// The queue batch of the commit.
     pub laravel_batch_id: Option<String>,
     /// The queue batch of the undo.

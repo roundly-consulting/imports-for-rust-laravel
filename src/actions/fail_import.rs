@@ -16,7 +16,12 @@ impl FailImport {
         Self
     }
 
-    pub(crate) async fn execute(&self, batch_id: i64, reason: &str, message: Option<&str>) -> Result<(), ImportsError> {
+    pub(crate) async fn execute(
+        &self,
+        batch_id: crate::ImportId,
+        reason: &str,
+        message: Option<&str>,
+    ) -> Result<(), ImportsError> {
         let Ok(mut batch) = state::fresh_batch(batch_id).await else {
             return Ok(());
         };

@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use laravel::db::Builder;
 use laravel::storage;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::Value;
 
 use crate::definition::{FieldValue, ImportTarget, Ownership, Record};
@@ -229,6 +229,13 @@ impl ImportRow {
         self.reference(field).and_then(Record::id)
     }
 
+    /// The referenced record's key as `K` (`i64`, `Uuid` or `Ulid`), when it spells one
+    /// canonically: `row.reference_key::<Uuid>("vendor")`.
+    #[must_use]
+    pub fn reference_key<K: crate::ImportKey>(&self, field: &str) -> Option<K> {
+        self.reference(field).and_then(Record::key_as)
+    }
+
     /// The cell's text as the file had it.
     #[must_use]
     pub fn raw(&self, field: &str) -> Option<&str> {
@@ -339,9 +346,9 @@ pub struct ImportContext {
     /// The importer's key.
     pub importer: String,
     /// The session.
-    pub session_id: i64,
+    pub session_id: crate::ImportId,
     /// The batch, while committing.
-    pub batch_id: Option<i64>,
+    pub batch_id: Option<crate::ImportId>,
     /// The duplicate mode.
     pub mode: DuplicateMode,
     /// The session locale.
@@ -380,18 +387,20 @@ impl ImportContext {
         self.ownership.attributes(&self.owner)
     }
 
-    /// The owner's integer key.
+    /// The owner's key, as the build's [`HostKey`](crate::HostKey).
     ///
     /// # Errors
     ///
-    /// [`ImportsError::Row`] when the owner's key is not an integer.
-    pub fn owner_id(&self) -> Result<i64, ImportsError> {
-        match &self.owner.id {
-            RefKey::Int(id) => Ok(*id),
-            RefKey::String(id) => id
-                .parse()
-                .map_err(|_| ImportsError::Row(format!("The owner key [{id}] is not an integer."))),
-        }
+    /// [`ImportsError::Row`] when the owner's key is not one (an integer, or the built UUID / ULID).
+    pub fn owner_id(&self) -> Result<crate::HostKey, ImportsError> {
+        <crate::HostKey as crate::ImportKey>::from_ref(&self.owner.id).ok_or_else(|| {
+            let kind = if crate::host_key_type() == "bigint" {
+                "an integer"
+            } else {
+                crate::host_key_type()
+            };
+            ImportsError::Row(format!("The owner key [{}] is not {kind}.", self.owner.id))
+        })
     }
 
     /// The owner scope.

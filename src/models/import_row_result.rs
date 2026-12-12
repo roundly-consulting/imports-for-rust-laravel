@@ -11,9 +11,9 @@ use crate::models::ImportSession;
 #[model(table = "import_row_results")]
 pub struct ImportRowResult {
     /// The key.
-    pub id: i64,
+    pub id: crate::ImportId,
     /// The session.
-    pub session_id: i64,
+    pub session_id: crate::ImportId,
     /// The row's number in the sheet.
     pub row_number: i64,
     /// The row's status.
@@ -27,7 +27,7 @@ pub struct ImportRowResult {
     /// The natural-key candidate it matched by.
     pub match_candidate: Option<i64>,
     /// The record it matched.
-    pub matched_record_id: Option<i64>,
+    pub matched_record_id: Option<crate::RecordKey>,
     /// The row's label.
     pub label: Option<String>,
     /// A file import's file size.

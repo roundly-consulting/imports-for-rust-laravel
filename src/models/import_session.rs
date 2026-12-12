@@ -14,7 +14,7 @@ use crate::enums::{DelimiterSource, DuplicateMode, ImportKind, MappingSource, Se
 #[model(table = "import_sessions")]
 pub struct ImportSession {
     /// The key.
-    pub id: i64,
+    pub id: crate::ImportId,
     /// The importer's key.
     pub importer: String,
     /// Rows or files.
@@ -22,11 +22,11 @@ pub struct ImportSession {
     /// The owner's morph name.
     pub owner_type: String,
     /// The owner's key.
-    pub owner_id: i64,
+    pub owner_id: crate::HostKey,
     /// The uploader's morph name.
     pub actor_type: Option<String>,
     /// The uploader's key.
-    pub actor_id: Option<i64>,
+    pub actor_id: Option<crate::HostKey>,
     /// Where the session is.
     pub status: SessionStatus,
     /// The source format (rows only).
@@ -178,13 +178,13 @@ impl ImportSession {
 pub struct ImportSessionFactory;
 
 impl ImportSessionFactory {
-    fn definition(_fake: &mut Faker) -> impl IntoCreate<ImportSession> {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<ImportSession> {
         let now = crate::support::clock::now();
         create!(ImportSession {
             importer: "assets",
             kind: ImportKind::Rows,
             owner_type: "user",
-            owner_id: 1_i64,
+            owner_id: crate::key_types::placeholder::<crate::HostKey>(fake),
             status: SessionStatus::Uploaded,
             format: Some(SourceFormat::Csv),
             file_disk: "local",
@@ -208,7 +208,7 @@ impl ImportSessionFactory {
     #[must_use]
     pub fn owner(self, owner: &ModelRef) -> Self {
         let kind = owner.kind.clone();
-        let id = owner.int_key().unwrap_or_default();
+        let id = crate::support::keys::host(owner, "owner").unwrap_or_default();
         self.state(move |row, _| row.owner_type(&kind).owner_id(id))
     }
 

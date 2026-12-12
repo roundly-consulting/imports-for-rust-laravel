@@ -47,7 +47,7 @@ async fn the_api_runs_an_import_end_to_end(app: Application) -> laravel::Result<
         .assert_ok();
 
     let session = upload(&app, &admin).await;
-    let id = session["data"]["id"].as_i64().expect("an id");
+    let id = common::id_of(&session["data"]["id"]);
     assert_eq!(session["data"]["status"], "mapped");
     assert_eq!(session["data"]["owner"]["type"], "Team");
     assert_eq!(session["data"]["actor"], json!({"id": admin.id, "type": "User"}));
@@ -105,7 +105,7 @@ async fn the_api_runs_an_import_end_to_end(app: Application) -> laravel::Result<
         .acting_as(&admin)
         .await;
     committed.assert_status(202);
-    let batch = committed.json()["data"]["id"].as_i64().expect("a batch");
+    let batch = common::id_of(&committed.json()["data"]["id"]);
     let shown = app.get(format!("/api/imports/batches/{batch}")).acting_as(&admin).await;
     shown.assert_ok();
     assert_eq!(shown.json()["data"]["summary"]["created"], 1);
@@ -141,7 +141,7 @@ async fn the_api_runs_an_import_end_to_end(app: Application) -> laravel::Result<
 async fn another_team_sees_nothing(app: Application) -> laravel::Result<()> {
     let (_, admin) = team("Acme").await?;
     let (_, stranger) = team("Globex").await?;
-    let id = upload(&app, &admin).await["data"]["id"].as_i64().expect("an id");
+    let id = common::id_of(&upload(&app, &admin).await["data"]["id"]);
 
     app.get(format!("/api/imports/sessions/{id}"))
         .acting_as(&stranger)
@@ -195,7 +195,7 @@ async fn bad_input_is_a_validation_error(app: Application) -> laravel::Result<()
         .acting_as(&admin)
         .await
         .assert_not_found();
-    let id = upload(&app, &admin).await["data"]["id"].as_i64().expect("an id");
+    let id = common::id_of(&upload(&app, &admin).await["data"]["id"]);
     app.put(format!("/api/imports/sessions/{id}/mapping"))
         .json(json!({"mapping": {"0": "nope"}}))
         .acting_as(&admin)
@@ -301,7 +301,7 @@ async fn a_server_error_is_reported(app: Application) -> laravel::Result<()> {
 #[laravel::test(app = common::create)]
 async fn the_source_and_column_mappings_change_over_the_api(app: Application) -> laravel::Result<()> {
     let (_, admin) = team("Acme").await?;
-    let id = upload(&app, &admin).await["data"]["id"].as_i64().expect("an id");
+    let id = common::id_of(&upload(&app, &admin).await["data"]["id"]);
     app.patch(format!("/api/imports/sessions/{id}/source"))
         .json(json!({"delimiter": ",", "header_row": 1, "sheet_index": 1}))
         .acting_as(&admin)
@@ -350,17 +350,17 @@ async fn the_source_and_column_mappings_change_over_the_api(app: Application) ->
 #[laravel::test(app = common::create)]
 async fn batches_cancel_and_resume_over_the_api(app: Application) -> laravel::Result<()> {
     let (_, admin) = team("Acme").await?;
-    let id = upload(&app, &admin).await["data"]["id"].as_i64().expect("an id");
+    let id = common::id_of(&upload(&app, &admin).await["data"]["id"]);
     app.post(format!("/api/imports/sessions/{id}/preview"))
         .acting_as(&admin)
         .await
         .assert_status(202);
-    let batch = app
-        .post(format!("/api/imports/sessions/{id}/commit"))
-        .acting_as(&admin)
-        .await
-        .json()["data"]["id"]
-        .clone();
+    let batch = common::id_of(
+        &app.post(format!("/api/imports/sessions/{id}/commit"))
+            .acting_as(&admin)
+            .await
+            .json()["data"]["id"],
+    );
     // A finished batch can neither be cancelled into another state nor resumed.
     app.post(format!("/api/imports/batches/{batch}/resume"))
         .acting_as(&admin)
@@ -389,7 +389,7 @@ async fn a_huge_rows_page_answers_an_empty_page(app: Application) -> laravel::Re
         .acting_as(&admin)
         .await;
     uploaded.assert_status(201);
-    let id = uploaded.json()["data"]["id"].as_i64().expect("an id");
+    let id = common::id_of(&uploaded.json()["data"]["id"]);
     app.post(format!("/api/imports/sessions/{id}/preview"))
         .acting_as(&admin)
         .await

@@ -13,7 +13,7 @@ use crate::error::{ImportsError, StateProblem};
 use crate::models::ImportSession;
 
 /// The session directory on the import disk.
-pub(crate) fn directory(owner_digest: &str, session_id: i64) -> String {
+pub(crate) fn directory(owner_digest: &str, session_id: crate::ImportId) -> String {
     format!(
         "{}/{owner_digest}/{session_id}",
         ImportsConfig::current().storage_path()

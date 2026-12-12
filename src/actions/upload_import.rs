@@ -96,11 +96,11 @@ impl UploadImport {
         let registry = super::registry().await?;
         let importer = registry.rows(&data.importer)?;
         let definition = Definition::Rows(importer.clone());
-        let owner_id = keys::big_int(&data.owner, "owner")?;
+        let owner_id = keys::host(&data.owner, "owner")?;
         let actor_id = data
             .actor
             .as_ref()
-            .map(|actor| keys::big_int(actor, "actor"))
+            .map(|actor| keys::host(actor, "actor"))
             .transpose()?;
         state::check(&definition, data.actor.as_ref(), &data.owner, ImportOperation::Upload).await?;
         let limits = importer.limits();

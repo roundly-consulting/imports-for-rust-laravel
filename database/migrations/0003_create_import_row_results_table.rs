@@ -6,8 +6,18 @@ use laravel::db::AnyTransaction;
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("import_row_results", |table| {
+            #[cfg(primary_ids = "bigint")]
             table.id();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("id").primary();
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("id").primary();
+            #[cfg(primary_ids = "bigint")]
             table.big_integer("session_id").unsigned();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("session_id");
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("session_id");
             table
                 .foreign(["session_id"])
                 .references("import_sessions", ["id"])
@@ -18,7 +28,12 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.json("errors").nullable();
             table.string("match_key").length(64).nullable();
             table.small_integer("match_candidate").unsigned().nullable();
+            #[cfg(record_keys = "bigint")]
             table.big_integer("matched_record_id").unsigned().nullable();
+            #[cfg(record_keys = "uuid")]
+            table.uuid("matched_record_id").nullable();
+            #[cfg(record_keys = "ulid")]
+            table.ulid("matched_record_id").nullable();
             table.string("label").length(255).nullable();
             table.big_integer("file_size").unsigned().nullable();
             table.char("content_hash").length(64).nullable();

@@ -33,7 +33,7 @@ impl CommitImport {
     ) -> Result<ImportBatch, ImportsError> {
         let definition = super::registry().await?.find(&session.importer)?;
         state::check(&definition, actor, &session.owner(), ImportOperation::Commit).await?;
-        let actor_id = actor.map(|actor| keys::big_int(actor, "actor")).transpose()?;
+        let actor_id = actor.map(|actor| keys::host(actor, "actor")).transpose()?;
         let version = session.preview_version;
         let mut session = state::fresh(session.id).await?;
         if session.preview_version != version {

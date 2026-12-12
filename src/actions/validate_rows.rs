@@ -50,7 +50,7 @@ impl ValidateRows {
         Self
     }
 
-    pub(crate) async fn execute(&self, session_id: i64, version: i64) -> Result<(), ImportsError> {
+    pub(crate) async fn execute(&self, session_id: crate::ImportId, version: i64) -> Result<(), ImportsError> {
         let Some(session) = ImportSession::query().find(session_id).await? else {
             return Ok(());
         };
@@ -324,7 +324,10 @@ impl Walk<'_> {
                     match_candidate: evaluation
                         .match_candidate
                         .and_then(|candidate| i64::try_from(candidate).ok()),
-                    matched_record_id: evaluation.matched.as_ref().and_then(crate::definition::Record::id),
+                    matched_record_id: evaluation
+                        .matched
+                        .as_ref()
+                        .and_then(crate::definition::Record::record_key),
                     created_at: Some(now),
                     updated_at: Some(now),
                 }));
@@ -371,7 +374,7 @@ impl Walk<'_> {
 
 /// Runs `write` only while the session still validates this version, holding the session row
 /// locked so a remap (which bumps the version) can't slip in between the check and the write.
-async fn guarded<F, Fut>(session_id: i64, version: i64, write: F) -> Result<bool, ImportsError>
+async fn guarded<F, Fut>(session_id: crate::ImportId, version: i64, write: F) -> Result<bool, ImportsError>
 where
     F: FnOnce() -> Fut,
     Fut: Future<Output = Result<(), ImportsError>>,

@@ -46,7 +46,12 @@ impl RollbackChunk {
         Self
     }
 
-    pub(crate) async fn execute(&self, batch_id: i64, from_id: i64, to_id: i64) -> Result<(), ImportsError> {
+    pub(crate) async fn execute(
+        &self,
+        batch_id: crate::ImportId,
+        from_id: crate::ImportId,
+        to_id: crate::ImportId,
+    ) -> Result<(), ImportsError> {
         let Some(batch) = ImportBatch::query().find(batch_id).await? else {
             return Ok(());
         };
@@ -90,7 +95,7 @@ impl RollbackChunk {
     }
 }
 
-async fn rolling_back(batch_id: i64) -> Result<bool, ImportsError> {
+async fn rolling_back(batch_id: crate::ImportId) -> Result<bool, ImportsError> {
     Ok(ImportBatch::query()
         .filter(ImportBatch::id.eq(batch_id))
         .filter(ImportBatch::rollback_status.eq(RollbackStatus::RollingBack))
@@ -166,7 +171,7 @@ async fn outcome(
     // Locked for the rest of the per-record transaction: an edit between this check and the
     // delete waits, and is then seen as a change (a no-op on SQLite, real on pgsql/mysql).
     let record = scoped(scope, &target, &session.owner(), &definition.ownership(), true)?
-        .filter(key_is(&target.key, &RefKey::Int(ledger.record_id)))
+        .filter(key_is(&target.key, &RefKey::from(ledger.record_id)))
         .lock_for_update()
         .first::<Record>()
         .await?;

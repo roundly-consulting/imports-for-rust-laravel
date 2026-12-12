@@ -26,15 +26,18 @@ pub struct ImportsConfig {
     #[env("IMPORTS_RUN_MIGRATIONS", default = true)]
     pub run_migrations: bool,
 
-    /// The owner and actor key type (`IMPORTS_KEY_TYPE`): only `bigint` is supported.
+    /// The owner and actor key type (`IMPORTS_KEY_TYPE`): the type this build stores (`bigint`, or
+    /// `uuid` / `ulid` with the `uuid-keys` / `ulid-keys` feature).
     #[env("IMPORTS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
-    /// The imported-record key type (`IMPORTS_RECORD_KEY_TYPE`, blank = the key type).
+    /// The imported-record key type (`IMPORTS_RECORD_KEY_TYPE`, blank = the key type): the type this
+    /// build stores (the `*-record-keys` features pick another than the owners').
     #[env("IMPORTS_RECORD_KEY_TYPE", default = "")]
     pub record_key_type: String,
 
-    /// The package tables' own key type (`IMPORTS_PRIMARY_KEY_TYPE`): only `bigint`.
+    /// The package tables' own key type (`IMPORTS_PRIMARY_KEY_TYPE`): the type this build stores
+    /// (`bigint`, or `uuid` / `ulid` with the `uuid-ids` / `ulid-ids` feature).
     #[env("IMPORTS_PRIMARY_KEY_TYPE", default = "bigint")]
     pub primary_key_type: String,
 
@@ -447,23 +450,27 @@ impl ImportsConfig {
     ///
     /// [`ImportsError::InvalidConfiguration`].
     pub fn validate(&self) -> Result<(), ImportsError> {
-        for (key, value) in [
-            ("IMPORTS_KEY_TYPE", self.key_type.as_str()),
-            ("IMPORTS_PRIMARY_KEY_TYPE", self.primary_key_type.as_str()),
-        ] {
-            if value != "bigint" {
-                return Err(ImportsError::invalid_value(
-                    key,
-                    "\"bigint\": uuid and ulid keys are not supported by the Rust twin",
-                ));
-            }
-        }
-        if !self.record_key_type.trim().is_empty() && self.record_key_type != "bigint" {
-            return Err(ImportsError::invalid_value(
-                "IMPORTS_RECORD_KEY_TYPE",
-                "\"bigint\" or blank: uuid and ulid keys are not supported by the Rust twin",
-            ));
-        }
+        let owners = key_type(
+            "IMPORTS_KEY_TYPE",
+            &self.key_type,
+            "bigint",
+            crate::host_key_type(),
+            "keys",
+        )?;
+        key_type(
+            "IMPORTS_RECORD_KEY_TYPE",
+            &self.record_key_type,
+            owners,
+            crate::record_key_type(),
+            "record-keys",
+        )?;
+        key_type(
+            "IMPORTS_PRIMARY_KEY_TYPE",
+            &self.primary_key_type,
+            "bigint",
+            crate::primary_key_type(),
+            "ids",
+        )?;
         self.retention()?;
         self.tmp_ttl()?;
         self.history_retention()?;
@@ -732,6 +739,36 @@ impl ImportsConfig {
     }
 }
 
+/// A key-type setting (PHP `KeyType::fromConfig`: trimmed, any case, blank = `blank`), which must be
+/// the type this build stores; the type it names.
+fn key_type(
+    name: &str,
+    value: &str,
+    blank: &'static str,
+    built: &'static str,
+    axis: &str,
+) -> Result<&'static str, ImportsError> {
+    let named = match value.trim().to_ascii_lowercase().as_str() {
+        "" => blank,
+        "bigint" => "bigint",
+        "uuid" => "uuid",
+        "ulid" => "ulid",
+        _ => return Err(ImportsError::invalid_value(name, "one of bigint, uuid or ulid")),
+    };
+    if named == built {
+        return Ok(named);
+    }
+    let feature = if named == "bigint" && axis != "record-keys" {
+        format!("turn the `uuid-{axis}` / `ulid-{axis}` feature off")
+    } else {
+        format!("enable the `{named}-{axis}` feature")
+    };
+    Err(ImportsError::invalid_value(
+        name,
+        &format!("\"{built}\", the key type this build stores, or {feature} for {named}"),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -750,7 +787,11 @@ mod tests {
 
     #[test]
     fn the_defaults_are_valid() {
-        assert!(ImportsConfig::defaults().validate().is_ok());
+        // The defaults name `bigint`: they validate in the integer build only.
+        assert_eq!(
+            ImportsConfig::defaults().validate().is_ok(),
+            crate::host_key_type() == "bigint" && crate::primary_key_type() == "bigint"
+        );
         assert_eq!(ImportsConfig::defaults().csv_template_delimiter("sk").ok(), Some(b';'));
         assert_eq!(ImportsConfig::defaults().csv_template_delimiter("en").ok(), Some(b','));
     }

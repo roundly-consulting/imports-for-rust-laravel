@@ -19,7 +19,7 @@ use crate::support::{clock, digests, locales, tx};
 use crate::xlsx::CellReference;
 
 /// The session, read again (trashed ones too); [`ImportsError::SessionNotFound`] when gone.
-pub(crate) async fn fresh(id: i64) -> Result<ImportSession, ImportsError> {
+pub(crate) async fn fresh(id: crate::ImportId) -> Result<ImportSession, ImportsError> {
     ImportSession::query()
         .find(id)
         .await?
@@ -27,7 +27,7 @@ pub(crate) async fn fresh(id: i64) -> Result<ImportSession, ImportsError> {
 }
 
 /// The batch, read again.
-pub(crate) async fn fresh_batch(id: i64) -> Result<ImportBatch, ImportsError> {
+pub(crate) async fn fresh_batch(id: crate::ImportId) -> Result<ImportBatch, ImportsError> {
     ImportBatch::query().find(id).await?.ok_or(ImportsError::BatchNotFound)
 }
 
@@ -243,7 +243,7 @@ pub(crate) async fn acquire(
 }
 
 /// Releases the run lock.
-pub(crate) async fn release(session_id: i64) -> Result<(), ImportsError> {
+pub(crate) async fn release(session_id: crate::ImportId) -> Result<(), ImportsError> {
     update!(ImportSession::query().filter(ImportSession::id.eq(session_id)) {
         lock_key: None::<String>,
     })

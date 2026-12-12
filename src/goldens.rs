@@ -752,7 +752,7 @@ pub(crate) fn workbench_fields(importer: &str) -> (crate::definition::Label, Vec
                     .by(["email"])
                     .case_insensitive()
                     .owned_by(Ownership::using(|team| {
-                        laravel::db::col("team_id").eq(crate::definition::target::bind_key(&team.id))
+                        laravel::db::col("team_id").eq(crate::definition::target::bind_owner_key(&team.id))
                     })),
             ],
         );

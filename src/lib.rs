@@ -14,6 +14,7 @@ mod fake;
 mod handles;
 pub mod http;
 mod jobs;
+mod key_types;
 mod manager;
 mod mapping;
 pub mod models;
@@ -44,6 +45,7 @@ pub use enums::*;
 pub use error::{FileRejection, ImportsError, SavedMappingProblem, StateProblem};
 pub use fake::{ImportsFake, Operation, RecordedOperation};
 pub use handles::{BatchHandle, ImporterHandle, Importers, OwnerImports, RowQuery, SavedMappingsHandle, SessionHandle};
+pub use key_types::{HostKey, ImportId, ImportKey, RecordKey, host_key_type, primary_key_type, record_key_type};
 pub use manager::ImportsManager;
 pub use mapping::{ColumnMapping, MappingSuggestion, SuggestedColumn, normalize_header};
 /// For your own `ImportSource`/owner resolvers and host references.

@@ -61,7 +61,7 @@ impl ProcessChunk {
         Self
     }
 
-    pub(crate) async fn execute(&self, batch_id: i64, index: i64, first: bool) -> Result<(), ImportsError> {
+    pub(crate) async fn execute(&self, batch_id: crate::ImportId, index: i64, first: bool) -> Result<(), ImportsError> {
         let Some(batch) = ImportBatch::query().find(batch_id).await? else {
             return Ok(());
         };
@@ -413,7 +413,7 @@ impl Chunk<'_> {
                     &locale,
                 )));
             }
-            let id = crate::support::keys::big_int(&record.reference(), "record")?;
+            let id = crate::support::keys::record(&record.reference())?;
             let action = if update {
                 RecordAction::Updated
             } else if write.created {
@@ -461,7 +461,7 @@ impl Chunk<'_> {
     /// reported, because the importer's ownership and its `create()` disagree.
     async fn fresh(&self, written: &[WrittenRow]) -> Result<HashMap<String, Record>, ImportsError> {
         let target = self.definition.target();
-        let created: Vec<i64> = written
+        let created: Vec<crate::RecordKey> = written
             .iter()
             .filter(|row| row.action == RecordAction::Created)
             .map(|row| row.record)
@@ -479,7 +479,7 @@ impl Chunk<'_> {
         }
         for row in written {
             if row.action == RecordAction::Created
-                && !fresh.contains_key(&ledger::record_key(&row.morph, &RefKey::Int(row.record)))
+                && !fresh.contains_key(&ledger::record_key(&row.morph, &RefKey::from(row.record)))
             {
                 laravel::report(ImportsError::InvalidImporter {
                     importer: self.definition.key(),
@@ -502,7 +502,11 @@ const fn action_key(action: RecordAction) -> &'static str {
     }
 }
 
-async fn stored(session_id: i64, from: u64, to: u64) -> Result<HashMap<u64, ImportRowResult>, ImportsError> {
+async fn stored(
+    session_id: crate::ImportId,
+    from: u64,
+    to: u64,
+) -> Result<HashMap<u64, ImportRowResult>, ImportsError> {
     let results = ImportRowResult::query()
         .filter(ImportRowResult::session_id.eq(session_id))
         .filter(ImportRowResult::row_number.ge(i64::try_from(from).unwrap_or(i64::MAX)))
@@ -516,7 +520,7 @@ async fn stored(session_id: i64, from: u64, to: u64) -> Result<HashMap<u64, Impo
 }
 
 /// `updateOrCreate` on `(session_id, row_number)`: the row failed, with these errors.
-async fn fail_row(session_id: i64, number: u64, errors: &[CellError]) -> Result<(), ImportsError> {
+async fn fail_row(session_id: crate::ImportId, number: u64, errors: &[CellError]) -> Result<(), ImportsError> {
     let row_number = i64::try_from(number).unwrap_or(i64::MAX);
     let now = clock::now();
     let stored_errors = CellError::stored_list(errors);

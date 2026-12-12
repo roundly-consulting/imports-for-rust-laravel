@@ -6,11 +6,26 @@ use laravel::db::AnyTransaction;
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("import_sessions", |table| {
+            #[cfg(primary_ids = "bigint")]
             table.id();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("id").primary();
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("id").primary();
             table.string("importer").length(64);
             table.string("kind").length(8);
+            #[cfg(user_keys = "bigint")]
             table.morphs("owner");
+            #[cfg(user_keys = "uuid")]
+            table.uuid_morphs("owner");
+            #[cfg(user_keys = "ulid")]
+            table.ulid_morphs("owner");
+            #[cfg(user_keys = "bigint")]
             table.nullable_morphs("actor");
+            #[cfg(user_keys = "uuid")]
+            table.nullable_uuid_morphs("actor");
+            #[cfg(user_keys = "ulid")]
+            table.nullable_ulid_morphs("actor");
             table.string("status").length(24);
             table.string("format").length(8).nullable();
             table.string("file_disk").length(64);

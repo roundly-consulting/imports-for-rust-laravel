@@ -56,7 +56,7 @@ pub(crate) async fn insert(
     let digest = digests::owner(owner);
     let mut rows = Vec::with_capacity(written.len());
     for row in written {
-        let record = fresh.get(&record_key(&row.morph, &RefKey::Int(row.record)));
+        let record = fresh.get(&record_key(&row.morph, &RefKey::from(row.record)));
         let updated_at = record
             .zip(updated_at_column)
             .and_then(|(record, column)| record.text(column))
@@ -151,7 +151,7 @@ pub(crate) async fn earlier_files(
     importer: &dyn FileImporter,
     owner: &ModelRef,
     hashes: &[String],
-    except_session: i64,
+    except_session: crate::ImportId,
 ) -> Result<HashSet<String>, ImportsError> {
     let mut unique: Vec<String> = Vec::new();
     for hash in hashes {

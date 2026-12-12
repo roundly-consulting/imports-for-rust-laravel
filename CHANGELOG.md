@@ -8,6 +8,11 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
 
 ### Added
 
+- UUID and ULID keys, the PHP twin's three key-type settings as features: `uuid-keys` / `ulid-keys`
+  (owners and actors; forwarded to `options-for-rust-laravel`), `{bigint,uuid,ulid}-record-keys`
+  and `uuid-ids` / `ulid-ids` (the package tables). Each `IMPORTS_*KEY_TYPE` must name the built
+  type. `HostKey`, `RecordKey`, `ImportId`, `ImportKey`, `ImportRow::reference_key` and
+  `Record::key_as` / `record_key` are public; `ImportContext::owner_id()` returns `HostKey`.
 - `ModelRef`, `RefKey`, `RenderReference` and `async_trait` re-exported at the crate root.
 - The Rust twin of `imports-for-laravel` 1.3.0: importers of sheet rows and of files, fields with
   Laravel's string rules, natural and in-file keys, references and ownership.

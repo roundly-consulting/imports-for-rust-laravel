@@ -7,7 +7,7 @@ use laravel::db::{Builder, Condition, col};
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
-use crate::definition::target::{bind_key, key_is};
+use crate::definition::target::{bind_owner_key, key_is};
 use crate::definition::{ImportTarget, Ownership, Record};
 use crate::error::ImportsError;
 
@@ -57,12 +57,13 @@ impl OwnerScope for ExplicitOwnerScope {
         rule: &Ownership,
     ) -> Result<Option<Condition>, ImportsError> {
         if let Some(column) = rule.owner_column() {
-            return Ok(Some(col(column).eq(bind_key(&owner.id))));
+            return Ok(Some(col(column).eq(bind_owner_key(&owner.id))));
         }
         if rule.kind() == "morph" {
             let name = rule.name().unwrap_or_default();
             return Ok(Some(
-                col(format!("{name}_type")).eq(owner.kind.clone()) & col(format!("{name}_id")).eq(bind_key(&owner.id)),
+                col(format!("{name}_type")).eq(owner.kind.clone())
+                    & col(format!("{name}_id")).eq(bind_owner_key(&owner.id)),
             ));
         }
         if let Some(condition) = rule.condition() {

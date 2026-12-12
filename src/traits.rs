@@ -21,8 +21,9 @@ fn still_imported(query: Builder<ImportedRecord>) -> Builder<ImportedRecord> {
     )
 }
 
-/// Implemented for every model with a bigint key: `asset.was_imported().await?`.
-pub trait HasImportSource: Model<Key = i64> {
+/// Implemented for every model keyed by the build's [`RecordKey`](crate::RecordKey) (an integer
+/// unless a record-key feature says otherwise): `asset.was_imported().await?`.
+pub trait HasImportSource: Model<Key = crate::RecordKey> {
     /// The ledger rows of this record, every batch.
     fn import_records(&self) -> Builder<ImportedRecord> {
         ImportedRecord::query()
@@ -64,4 +65,4 @@ pub trait HasImportSource: Model<Key = i64> {
     }
 }
 
-impl<M: Model<Key = i64>> HasImportSource for M {}
+impl<M: Model<Key = crate::RecordKey>> HasImportSource for M {}

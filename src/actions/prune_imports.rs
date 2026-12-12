@@ -41,10 +41,13 @@ impl PruneImports {
         let now = clock::now();
         let mut report = PruneReport::default();
         let cutoff = clock::subtract(now, config.retention()?);
-        let mut last = 0_i64;
+        let mut last: Option<crate::ImportId> = None;
         loop {
-            let sessions = ImportSession::query()
-                .filter(ImportSession::id.gt(last))
+            let sessions = match last {
+                Some(last) => ImportSession::query().filter(ImportSession::id.gt(last)),
+                None => ImportSession::query(),
+            };
+            let sessions = sessions
                 .filter(ImportSession::file_pruned_at.is_null())
                 .filter(!ImportSession::status.is_in(RUNNING))
                 .filter(ImportSession::created_at.lt(cutoff))
@@ -55,7 +58,7 @@ impl PruneImports {
             let Some(tail) = sessions.last() else {
                 break;
             };
-            last = tail.id;
+            last = Some(tail.id);
             for mut session in sessions {
                 if let Err(error) = files::delete(&session).await {
                     laravel::report(error);
@@ -77,10 +80,13 @@ impl PruneImports {
         }
         if let Some(history) = config.history_retention()? {
             let cutoff = clock::subtract(now, history);
-            let mut last = 0_i64;
+            let mut last: Option<crate::ImportId> = None;
             loop {
-                let sessions = ImportSession::query()
-                    .filter(ImportSession::id.gt(last))
+                let sessions = match last {
+                    Some(last) => ImportSession::query().filter(ImportSession::id.gt(last)),
+                    None => ImportSession::query(),
+                };
+                let sessions = sessions
                     .filter(!ImportSession::status.is_in(RUNNING))
                     .filter(ImportSession::created_at.lt(cutoff))
                     .order_by(ImportSession::id)
@@ -90,7 +96,7 @@ impl PruneImports {
                 let Some(tail) = sessions.last() else {
                     break;
                 };
-                last = tail.id;
+                last = Some(tail.id);
                 for session in sessions {
                     let batch = ImportBatch::query()
                         .filter(ImportBatch::session_id.eq(session.id))
@@ -103,7 +109,7 @@ impl PruneImports {
                         continue;
                     }
                     loop {
-                        let ids: Vec<i64> = ImportedRecord::query()
+                        let ids: Vec<crate::ImportId> = ImportedRecord::query()
                             .filter(ImportedRecord::session_id.eq(session.id))
                             .order_by(ImportedRecord::id)
                             .limit(1000)

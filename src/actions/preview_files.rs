@@ -82,7 +82,7 @@ impl PreviewFiles {
                     RowOutcome::Skip
                 }),
                 errors: errors,
-                matched_record_id: None::<i64>,
+                matched_record_id: None::<crate::RecordKey>,
                 updated_at: Some(now),
             })
             .await?;

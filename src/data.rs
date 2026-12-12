@@ -216,9 +216,9 @@ pub struct FileReference {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ImportAudit {
     /// The session.
-    pub session_id: i64,
+    pub session_id: crate::ImportId,
     /// The commit, once there is one.
-    pub batch_id: Option<i64>,
+    pub batch_id: Option<crate::ImportId>,
     /// The importer's key.
     pub importer: String,
     /// The owner.
@@ -240,7 +240,7 @@ pub struct RecordReference {
     #[serde(rename = "type")]
     pub kind: String,
     /// The key.
-    pub id: i64,
+    pub id: crate::RecordKey,
 }
 
 /// One ledger row as the API shows it.
@@ -446,7 +446,7 @@ pub struct SaveMappingData {
     /// The header row.
     pub header_row: i64,
     /// The session it comes from.
-    pub session_id: Option<i64>,
+    pub session_id: Option<crate::ImportId>,
 }
 
 impl SaveMappingData {
@@ -856,7 +856,7 @@ pub(crate) struct WrittenRow {
     pub(crate) number: u64,
     pub(crate) action: RecordAction,
     pub(crate) morph: String,
-    pub(crate) record: i64,
+    pub(crate) record: crate::RecordKey,
     pub(crate) content_hash: Option<String>,
 }
 

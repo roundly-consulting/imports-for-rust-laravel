@@ -7,9 +7,9 @@
 
 use imports_for_rust_laravel::http::ResolvesImportOwner;
 use imports_for_rust_laravel::{
-    Cell, ChangeDetection, DuplicateMode, Field, FileImporter, FileKey, FileRules, ImportContext, ImportFile,
-    ImportOperation, ImportRow, ImportTarget, Importer, ImportsError, ImportsServiceProvider, Label, Limits,
-    NaturalKey, Ownership, Record, RecordWrite, RollbackOutcome, Rule,
+    Cell, ChangeDetection, DuplicateMode, Field, FileImporter, FileKey, FileRules, HostKey, ImportContext, ImportFile,
+    ImportKey, ImportOperation, ImportRow, ImportTarget, Importer, ImportsError, ImportsServiceProvider, Label, Limits,
+    NaturalKey, Ownership, Record, RecordKey, RecordWrite, RollbackOutcome, Rule,
 };
 use laravel::auth::Authenticatable;
 use laravel::foundation::ApplicationBuilder;
@@ -26,9 +26,10 @@ laravel::db::migrations!(pub fn workbench_migrations = "tests/migrations");
 
 pub const DIR: &str = env!("CARGO_MANIFEST_DIR");
 
+// The workbench's keys follow the build: teams and users as hosts, the rest as records.
 #[model(table = "teams", morph = "Team")]
 pub struct Team {
-    pub id: i64,
+    pub id: HostKey,
     pub name: String,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
@@ -36,8 +37,8 @@ pub struct Team {
 
 #[model(table = "users", morph = "User")]
 pub struct User {
-    pub id: i64,
-    pub team_id: Option<i64>,
+    pub id: HostKey,
+    pub team_id: Option<HostKey>,
     pub name: String,
     pub email: String,
     pub is_admin: bool,
@@ -51,7 +52,7 @@ pub struct TestUsers;
 impl laravel::auth::UserProvider for TestUsers {
     type User = User;
 
-    async fn find(&self, id: &i64) -> laravel::Result<Option<User>> {
+    async fn find(&self, id: &HostKey) -> laravel::Result<Option<User>> {
         User::query().find(*id).await
     }
 
@@ -73,9 +74,9 @@ impl laravel::auth::UserProvider for TestUsers {
 }
 
 impl Authenticatable for User {
-    type Id = i64;
+    type Id = HostKey;
 
-    fn auth_id(&self) -> i64 {
+    fn auth_id(&self) -> HostKey {
         self.id
     }
 
@@ -90,8 +91,8 @@ impl Authenticatable for User {
 
 #[model(table = "vendors", morph = "Vendor")]
 pub struct Vendor {
-    pub id: i64,
-    pub team_id: i64,
+    pub id: RecordKey,
+    pub team_id: HostKey,
     pub name: String,
     pub vat_id: Option<String>,
     pub created_at: Option<Timestamp>,
@@ -102,8 +103,8 @@ pub struct Vendor {
 #[allow(clippy::struct_field_names)]
 #[model(table = "assets", morph = "Asset")]
 pub struct Asset {
-    pub id: i64,
-    pub team_id: i64,
+    pub id: RecordKey,
+    pub team_id: HostKey,
     pub asset_tag: Option<String>,
     pub serial_number: Option<String>,
     pub name: String,
@@ -111,8 +112,8 @@ pub struct Asset {
     pub purchased_on: Option<String>,
     pub price: Option<String>,
     pub insured: bool,
-    pub vendor_id: Option<i64>,
-    pub assignee_id: Option<i64>,
+    pub vendor_id: Option<RecordKey>,
+    pub assignee_id: Option<HostKey>,
     pub notes: Option<String>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
@@ -121,8 +122,8 @@ pub struct Asset {
 
 #[model(table = "documents", morph = "Document")]
 pub struct Document {
-    pub id: i64,
-    pub team_id: i64,
+    pub id: RecordKey,
+    pub team_id: HostKey,
     pub name: String,
     pub path: String,
     pub size: i64,
@@ -139,8 +140,9 @@ async fn allowed(actor: Option<&ModelRef>, owner: &ModelRef) -> bool {
     let Some(actor) = actor else {
         return true;
     };
-    let id = actor.id.to_string().parse::<i64>().unwrap_or(0);
-    let owner_id = owner.id.to_string().parse::<i64>().unwrap_or(-1);
+    let (Some(id), Some(owner_id)) = (HostKey::from_ref(&actor.id), HostKey::from_ref(&owner.id)) else {
+        return false;
+    };
     matches!(
         User::query().find(id).await,
         Ok(Some(user)) if user.is_admin && user.team_id == Some(owner_id)
@@ -262,8 +264,8 @@ impl Importer for AssetsImporter {
             purchased_on: row.date("purchased_on").map(|date| date.to_string()),
             price: row.decimal("price"),
             insured: row.bool("insured").unwrap_or(false),
-            vendor_id: row.reference_id("vendor"),
-            assignee_id: row.reference_id("assignee"),
+            vendor_id: row.reference_key::<RecordKey>("vendor"),
+            assignee_id: row.reference_key::<HostKey>("assignee"),
         })
         .await?;
         Ok(RecordWrite::created(asset.id))
@@ -279,7 +281,7 @@ impl Importer for AssetsImporter {
         row: &ImportRow,
         _context: &ImportContext,
     ) -> Result<RecordWrite, ImportsError> {
-        let id = record.id().unwrap_or_default();
+        let id: RecordKey = record.record_key().unwrap_or_default();
         update!(Asset::query().filter(Asset::id.eq(id)) {
             name: row.text("name").unwrap_or_default(),
             status: row.text("status").unwrap_or_else(|| "active".to_owned()),
@@ -292,8 +294,8 @@ impl Importer for AssetsImporter {
 
 #[model(table = "invitations", morph = "Invitation")]
 pub struct Invitation {
-    pub id: i64,
-    pub team_id: i64,
+    pub id: RecordKey,
+    pub team_id: HostKey,
     pub email: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
@@ -304,7 +306,7 @@ pub struct Invitation {
     pub born_on: Option<String>,
     pub active: bool,
     pub joined_at: Option<Timestamp>,
-    pub invited_by_id: Option<i64>,
+    pub invited_by_id: Option<HostKey>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
     pub deleted_at: Option<Timestamp>,
@@ -427,7 +429,7 @@ impl Importer for PeopleImporter {
             born_on: row.date("born_on").map(|date| date.to_string()),
             active: row.bool("active").unwrap_or(false),
             joined_at: row.datetime("joined_at"),
-            invited_by_id: row.reference_id("invited_by"),
+            invited_by_id: row.reference_key::<HostKey>("invited_by"),
         })
         .await?;
         let _ = context.query(&ImportTarget::of::<Invitation>(), None)?.count().await?;
@@ -445,7 +447,7 @@ impl Importer for PeopleImporter {
         row: &ImportRow,
         _context: &ImportContext,
     ) -> Result<RecordWrite, ImportsError> {
-        let id = record.id().unwrap_or_default();
+        let id: RecordKey = record.record_key().unwrap_or_default();
         if record.text("status").as_deref() == Some("pending") {
             update!(Invitation::query().filter(Invitation::id.eq(id)) {
                 role: row.text("role").unwrap_or_else(|| "member".to_owned()),
@@ -459,7 +461,7 @@ impl Importer for PeopleImporter {
         if record.text("status").as_deref() == Some("accepted") {
             return Ok(RollbackOutcome::Kept);
         }
-        update!(Invitation::query().filter(Invitation::id.eq(record.id().unwrap_or_default())) {
+        update!(Invitation::query().filter(Invitation::id.eq(record.record_key().unwrap_or_default())) {
             status: "revoked".to_owned(),
         })
         .await?;
@@ -520,7 +522,9 @@ impl ResolvesImportOwner for TeamOwner {
         let Some(user) = user else {
             return Ok(None);
         };
-        let id = user.id.to_string().parse::<i64>().unwrap_or(0);
+        let Some(id) = HostKey::from_ref(&user.id) else {
+            return Ok(None);
+        };
         Ok(User::query()
             .find(id)
             .await?
@@ -568,6 +572,11 @@ pub fn configure_with(provider: ImportsServiceProvider) -> ApplicationBuilder {
             auth.session::<TestUsers>();
         })
         .with_envs(database())
+        // The key types this build stores (the features pick them); options follows the owners.
+        .with_env("IMPORTS_KEY_TYPE", imports_for_rust_laravel::host_key_type())
+        .with_env("OPTIONS_KEY_TYPE", imports_for_rust_laravel::host_key_type())
+        .with_env("IMPORTS_RECORD_KEY_TYPE", imports_for_rust_laravel::record_key_type())
+        .with_env("IMPORTS_PRIMARY_KEY_TYPE", imports_for_rust_laravel::primary_key_type())
         .with_env("QUEUE_CONNECTION", "sync")
         .with_env("IMPORTS_ROUTES", "on")
         .with_env("APP_KEY", "base64:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=")
@@ -599,6 +608,18 @@ pub async fn team(name: &str) -> laravel::Result<(Team, User)> {
     Ok((team, admin))
 }
 
-pub fn r<M: laravel::model::Model<Key = i64>>(model: &M) -> ModelRef {
-    ModelRef::new(M::META.morph, *M::META.key.get(model))
+pub fn r<M>(model: &M) -> ModelRef
+where
+    M: laravel::model::Model,
+    M::Key: Into<imports_for_rust_laravel::RefKey>,
+{
+    ModelRef::of(model)
+}
+
+/// A JSON id as text: an integer key or a UUID / ULID string.
+pub fn id_of(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::String(text) => text.clone(),
+        other => other.as_i64().map(|id| id.to_string()).expect("an id"),
+    }
 }

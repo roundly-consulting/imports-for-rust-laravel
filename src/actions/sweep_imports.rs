@@ -41,10 +41,13 @@ impl SweepImports {
         let config = ImportsConfig::current();
         let now = clock::now();
         let mut report = SweepReport::default();
-        let mut last = 0_i64;
+        let mut last: Option<crate::ImportId> = None;
         loop {
-            let sessions = ImportSession::not_trashed()
-                .filter(ImportSession::id.gt(last))
+            let sessions = match last {
+                Some(last) => ImportSession::not_trashed().filter(ImportSession::id.gt(last)),
+                None => ImportSession::not_trashed(),
+            };
+            let sessions = sessions
                 .filter(ImportSession::status.is_in(SessionStatus::BEFORE_COMMIT.to_vec()))
                 .filter(ImportSession::expires_at.lt(now))
                 .order_by(ImportSession::id)
@@ -54,7 +57,7 @@ impl SweepImports {
             let Some(tail) = sessions.last() else {
                 break;
             };
-            last = tail.id;
+            last = Some(tail.id);
             for session in sessions {
                 if guarded(expire(session)).await == Some(true) {
                     report.expired += 1;

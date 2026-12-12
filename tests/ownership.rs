@@ -8,8 +8,9 @@ mod common;
 use common::{Team, User, r, team};
 use imports_for_rust_laravel::data::RowFilter;
 use imports_for_rust_laravel::{
-    CellValue, CsvOptions, Field, ImportContext, ImportOperation, ImportRow, ImportTarget, Importer, ImportsError,
-    ImportsServiceProvider, NaturalKey, Ownership, RecordWrite, SpreadsheetFactory, imports,
+    CellValue, CsvOptions, Field, HostKey, ImportContext, ImportKey, ImportOperation, ImportRow, ImportTarget,
+    Importer, ImportsError, ImportsServiceProvider, NaturalKey, Ownership, RecordKey, RecordWrite, SpreadsheetFactory,
+    imports,
 };
 use laravel::db::col;
 use laravel::model::{create, model};
@@ -20,19 +21,19 @@ use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 
 #[model(table = "notes", morph = "Note")]
 pub struct Note {
-    pub id: i64,
+    pub id: RecordKey,
     pub owner_type: String,
-    pub owner_id: i64,
+    pub owner_id: HostKey,
     pub title: String,
-    pub country_id: Option<i64>,
-    pub author_id: Option<i64>,
+    pub country_id: Option<RecordKey>,
+    pub author_id: Option<HostKey>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 }
 
 #[model(table = "countries", morph = "Country")]
 pub struct Country {
-    pub id: i64,
+    pub id: RecordKey,
     pub code: String,
     pub name: String,
     pub created_at: Option<Timestamp>,
@@ -40,11 +41,8 @@ pub struct Country {
 }
 
 fn same_team(owner: &ModelRef) -> laravel::db::Condition {
-    let id = match &owner.id {
-        RefKey::Int(id) => *id,
-        RefKey::String(_) => -1,
-    };
-    col("team_id").eq(id)
+    // A key of another type names no team (the default key matches no row).
+    col("team_id").eq(HostKey::from_ref(&owner.id).unwrap_or_default())
 }
 
 /// Notes hang off any model (`owner_type` + `owner_id`); the country list is global and the
@@ -93,10 +91,17 @@ impl Importer for NotesImporter {
             owner_type: value("owner_type")
                 .and_then(|kind| kind.as_str().map(ToOwned::to_owned))
                 .unwrap_or_default(),
-            owner_id: value("owner_id").and_then(|id| id.as_i64()).unwrap_or_default(),
+            owner_id: value("owner_id")
+                .and_then(|id| match id {
+                    serde_json::Value::Number(number) => number.as_i64().map(RefKey::Int),
+                    serde_json::Value::String(text) => Some(RefKey::String(text)),
+                    _ => None,
+                })
+                .and_then(|id| HostKey::from_ref(&id))
+                .unwrap_or_default(),
             title: row.text("title").unwrap_or_default(),
-            country_id: row.reference_id("country"),
-            author_id: row.reference_id("author"),
+            country_id: row.reference_key::<RecordKey>("country"),
+            author_id: row.reference_key::<HostKey>("author"),
         })
         .await?;
         Ok(RecordWrite::created(note.id))

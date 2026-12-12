@@ -11,17 +11,17 @@ use crate::models::{ImportBatch, ImportSession};
 #[model(table = "imported_records")]
 pub struct ImportedRecord {
     /// The key.
-    pub id: i64,
+    pub id: crate::ImportId,
     /// The commit.
-    pub batch_id: i64,
+    pub batch_id: crate::ImportId,
     /// The session.
-    pub session_id: i64,
+    pub session_id: crate::ImportId,
     /// The row's number in the sheet.
     pub row_number: i64,
     /// The record's morph name.
     pub record_type: String,
     /// The record's key.
-    pub record_id: i64,
+    pub record_id: crate::RecordKey,
     /// What the commit did.
     pub action: RecordAction,
     /// The record's checksum right after the write.
@@ -61,13 +61,13 @@ impl ImportedRecord {
 pub struct ImportedRecordFactory;
 
 impl ImportedRecordFactory {
-    fn definition(_fake: &mut Faker) -> impl IntoCreate<ImportedRecord> {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<ImportedRecord> {
         create!(ImportedRecord {
             batch: ImportBatch::factory(),
             session: ImportSession::factory(),
             row_number: 2_i64,
             record_type: "asset",
-            record_id: 1_i64,
+            record_id: crate::key_types::placeholder::<crate::RecordKey>(fake),
             action: RecordAction::Created,
             owner_digest: "0".repeat(64),
             created_at: Some(crate::support::clock::now()),

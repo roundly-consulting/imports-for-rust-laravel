@@ -1,6 +1,8 @@
 //! The README's usage example, as written.
 
 #![allow(missing_docs)]
+// The README's example is integer-keyed, as written.
+#![cfg(all(user_keys = "bigint", record_keys = "bigint"))]
 
 mod common;
 

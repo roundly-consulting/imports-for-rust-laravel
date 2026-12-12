@@ -5,15 +5,35 @@ use laravel::db::AnyTransaction;
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("import_batches", |table| {
+            #[cfg(primary_ids = "bigint")]
             table.id();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("id").primary();
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("id").primary();
+            #[cfg(primary_ids = "bigint")]
             table.big_integer("session_id").unsigned();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("session_id");
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("session_id");
             table.unique(["session_id"]).name("import_batches_session_unique");
             table
                 .foreign(["session_id"])
                 .references("import_sessions", ["id"])
                 .name("import_batches_session_fk");
+            #[cfg(user_keys = "bigint")]
             table.nullable_morphs("actor");
+            #[cfg(user_keys = "uuid")]
+            table.nullable_uuid_morphs("actor");
+            #[cfg(user_keys = "ulid")]
+            table.nullable_ulid_morphs("actor");
+            #[cfg(user_keys = "bigint")]
             table.nullable_morphs("rollback_actor");
+            #[cfg(user_keys = "uuid")]
+            table.nullable_uuid_morphs("rollback_actor");
+            #[cfg(user_keys = "ulid")]
+            table.nullable_ulid_morphs("rollback_actor");
             table.string("laravel_batch_id").length(36).nullable();
             table.string("rollback_batch_id").length(36).nullable();
             table.string("status").length(24);
