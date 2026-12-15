@@ -118,12 +118,29 @@ impl RollbackImport {
         if let Some(queue) = commits::queue_name() {
             pending = pending.on_queue(queue);
         }
-        let id = pending.await?;
+        let id = dispatch_or_fail(pending, batch.id).await?;
         update!(batch {
             rollback_batch_id: Some(id.to_string()),
             updated_at: Some(clock::now()),
         })
         .await?;
         state::fresh_batch(batch.id).await
+    }
+}
+
+/// Dispatches the undo's job batch. A refused dispatch would strand the session as rolling back
+/// until the sweep: the undo fails now instead (as a commit's `dispatch_or_fail` does).
+async fn dispatch_or_fail<P, T>(pending: P, batch_id: crate::ImportId) -> Result<T, ImportsError>
+where
+    P: std::future::IntoFuture<Output = laravel::Result<T>>,
+{
+    match pending.await {
+        Ok(id) => Ok(id),
+        Err(error) => {
+            super::finish_rollback::FinishRollback::new()
+                .execute(batch_id, Some("dispatch_failed"))
+                .await?;
+            Err(error.into())
+        }
     }
 }

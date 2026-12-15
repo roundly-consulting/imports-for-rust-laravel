@@ -376,3 +376,34 @@ async fn a_cancelled_file_batch_can_be_resumed(app: Application) -> laravel::Res
     assert_eq!(common::Document::query().count().await?, 3);
     Ok(())
 }
+
+#[laravel::test(app = create)]
+async fn an_undo_whose_jobs_cannot_be_queued_fails_at_once(app: Application) -> laravel::Result<()> {
+    let (team, admin) = team("Acme").await?;
+    let file = SpreadsheetFactory::csv(&["Asset tag", "Name"], &assets(3), &CsvOptions::default())?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let mut session = owner.upload("assets", file.source()).await?.preview(None).await?;
+    work(&app).await;
+    let mut batch = session.commit().await?;
+    work(&app).await;
+    assert_eq!(batch.status().await?, BatchStatus::Completed);
+
+    // The queue refuses the undo's job batch.
+    laravel::db::default_connection()?.schema().drop("job_batches").await?;
+    batch
+        .clone()
+        .rollback()
+        .await
+        .expect_err("the undo could not be queued");
+    assert_eq!(session.status().await?, SessionStatus::RollbackFailed);
+    let stored = imports_for_rust_laravel::models::ImportBatch::query()
+        .find(batch.id())
+        .await?
+        .expect("the batch");
+    assert_eq!(
+        stored.rollback_status,
+        Some(imports_for_rust_laravel::RollbackStatus::RollbackFailed)
+    );
+    assert!(owner.running("assets").await?.is_none());
+    Ok(())
+}
