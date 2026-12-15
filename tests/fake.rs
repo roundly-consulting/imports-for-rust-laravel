@@ -122,3 +122,36 @@ fn a_fresh_fake_has_not_pruned() {
     let message = panics(|| fake.assert_swept());
     assert!(message.contains("swe"), "{message}");
 }
+
+#[laravel::test(app = common::create)]
+async fn the_fake_records_nothing_when_the_call_fails(app: Application) -> laravel::Result<()> {
+    let fake = Arc::new(ImportsFake::new());
+    app.swap_as(fake.clone() as Arc<dyn ImportsApi>);
+    let (team, admin) = team("Acme").await?;
+    let stranger = imports_for_rust_laravel::ModelRef::new("User", 999_999);
+
+    imports()
+        .await?
+        .for_owner(r(&team))
+        .by(Some(stranger))
+        .upload("assets", csv())
+        .await
+        .expect_err("a refused actor");
+    imports()
+        .await?
+        .template("nope", None, None)
+        .await
+        .expect_err("an unknown importer");
+    let session = imports()
+        .await?
+        .for_owner(r(&team))
+        .by(Some(r(&admin)))
+        .upload("assets", csv())
+        .await?;
+    session.clone().commit().await.expect_err("not previewed yet");
+
+    assert_eq!(fake.recorded(None).len(), 1, "only the upload that ran");
+    fake.assert_nothing_committed();
+    fake.assert_no_template_built();
+    Ok(())
+}

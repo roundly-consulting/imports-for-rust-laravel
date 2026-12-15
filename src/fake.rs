@@ -127,6 +127,14 @@ impl ImportsFake {
         }
     }
 
+    /// Records `operation` only when the call succeeded: like PHP's fake, a call that failed
+    /// (refused, wrong status, invalid input) didn't happen.
+    fn record_ok<T>(&self, result: &Result<T, ImportsError>, operation: RecordedOperation) {
+        if result.is_ok() {
+            self.record(operation);
+        }
+    }
+
     /// Every recorded operation (of `operation`), in order.
     #[must_use]
     pub fn recorded(&self, operation: Option<Operation>) -> Vec<RecordedOperation> {
@@ -626,22 +634,28 @@ impl ImportsApi for ImportsFake {
     async fn upload(&self, data: UploadData) -> Result<ImportSession, ImportsError> {
         let importer = data.importer.clone();
         let result = self.real.upload(data).await;
-        self.record(RecordedOperation {
-            importer: Some(importer),
-            session: result.as_ref().ok().cloned(),
-            ..entry(Operation::Upload)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                importer: Some(importer),
+                session: result.as_ref().ok().cloned(),
+                ..entry(Operation::Upload)
+            },
+        );
         result
     }
 
     async fn upload_files(&self, data: UploadFilesData) -> Result<ImportSession, ImportsError> {
         let importer = data.importer.clone();
         let result = self.real.upload_files(data).await;
-        self.record(RecordedOperation {
-            importer: Some(importer),
-            session: result.as_ref().ok().cloned(),
-            ..entry(Operation::UploadFiles)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                importer: Some(importer),
+                session: result.as_ref().ok().cloned(),
+                ..entry(Operation::UploadFiles)
+            },
+        );
         result
     }
 
@@ -652,10 +666,13 @@ impl ImportsApi for ImportsFake {
         settings: SourceSettings,
     ) -> Result<ImportSession, ImportsError> {
         let result = self.real.configure_source(session, actor, settings).await;
-        self.record(RecordedOperation {
-            session: Some(session.clone()),
-            ..entry(Operation::ConfigureSource)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                session: Some(session.clone()),
+                ..entry(Operation::ConfigureSource)
+            },
+        );
         result
     }
 
@@ -674,21 +691,27 @@ impl ImportsApi for ImportsFake {
         actor: Option<&ModelRef>,
     ) -> Result<ImportSession, ImportsError> {
         let result = self.real.map(session, mapping, actor).await;
-        self.record(RecordedOperation {
-            session: Some(session.clone()),
-            ..entry(Operation::Map)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                session: Some(session.clone()),
+                ..entry(Operation::Map)
+            },
+        );
         result
     }
 
     async fn save_mapping(&self, data: SaveMappingData) -> Result<SavedMapping, ImportsError> {
         let (importer, name) = (data.importer.clone(), data.name.clone());
         let result = self.real.save_mapping(data).await;
-        self.record(RecordedOperation {
-            importer: Some(importer),
-            name: Some(name),
-            ..entry(Operation::SaveMapping)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                importer: Some(importer),
+                name: Some(name),
+                ..entry(Operation::SaveMapping)
+            },
+        );
         result
     }
 
@@ -704,11 +727,14 @@ impl ImportsApi for ImportsFake {
         } else {
             Ok(true)
         };
-        self.record(RecordedOperation {
-            importer: Some(importer.to_owned()),
-            name: Some(name.to_owned()),
-            ..entry(Operation::DeleteMapping)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                importer: Some(importer.to_owned()),
+                name: Some(name.to_owned()),
+                ..entry(Operation::DeleteMapping)
+            },
+        );
         result
     }
 
@@ -719,11 +745,14 @@ impl ImportsApi for ImportsFake {
         actor: Option<&ModelRef>,
     ) -> Result<ImportSession, ImportsError> {
         let result = self.real.choose_mode(session, mode, actor).await;
-        self.record(RecordedOperation {
-            session: Some(session.clone()),
-            mode: Some(mode),
-            ..entry(Operation::Mode)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                session: Some(session.clone()),
+                mode: Some(mode),
+                ..entry(Operation::Mode)
+            },
+        );
         result
     }
 
@@ -734,10 +763,13 @@ impl ImportsApi for ImportsFake {
         queue: Option<bool>,
     ) -> Result<ImportSession, ImportsError> {
         let result = self.real.preview(session, actor, queue).await;
-        self.record(RecordedOperation {
-            session: Some(session.clone()),
-            ..entry(Operation::Preview)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                session: Some(session.clone()),
+                ..entry(Operation::Preview)
+            },
+        );
         result
     }
 
@@ -749,23 +781,29 @@ impl ImportsApi for ImportsFake {
         locale: Option<&str>,
     ) -> Result<Template, ImportsError> {
         let result = self.real.error_report(session, format, actor, locale).await;
-        self.record(RecordedOperation {
-            session: Some(session.clone()),
-            format: Some(format),
-            locale: locale.map(ToOwned::to_owned),
-            ..entry(Operation::ErrorReport)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                session: Some(session.clone()),
+                format: Some(format),
+                locale: locale.map(ToOwned::to_owned),
+                ..entry(Operation::ErrorReport)
+            },
+        );
         result
     }
 
     async fn commit(&self, session: &ImportSession, actor: Option<&ModelRef>) -> Result<ImportBatch, ImportsError> {
         let result = self.real.commit(session, actor).await;
-        self.record(RecordedOperation {
-            importer: Some(session.importer.clone()),
-            session: Some(session.clone()),
-            batch: result.as_ref().ok().cloned(),
-            ..entry(Operation::Commit)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                importer: Some(session.importer.clone()),
+                session: Some(session.clone()),
+                batch: result.as_ref().ok().cloned(),
+                ..entry(Operation::Commit)
+            },
+        );
         result
     }
 
@@ -775,10 +813,13 @@ impl ImportsApi for ImportsFake {
         } else {
             Ok(batch.clone())
         };
-        self.record(RecordedOperation {
-            batch: Some(batch.clone()),
-            ..entry(Operation::Cancel)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                batch: Some(batch.clone()),
+                ..entry(Operation::Cancel)
+            },
+        );
         result
     }
 
@@ -788,10 +829,13 @@ impl ImportsApi for ImportsFake {
         } else {
             Ok(batch.clone())
         };
-        self.record(RecordedOperation {
-            batch: Some(batch.clone()),
-            ..entry(Operation::Resume)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                batch: Some(batch.clone()),
+                ..entry(Operation::Resume)
+            },
+        );
         result
     }
 
@@ -801,10 +845,13 @@ impl ImportsApi for ImportsFake {
         } else {
             Ok(batch.clone())
         };
-        self.record(RecordedOperation {
-            batch: Some(batch.clone()),
-            ..entry(Operation::Rollback)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                batch: Some(batch.clone()),
+                ..entry(Operation::Rollback)
+            },
+        );
         result
     }
 
@@ -814,10 +861,13 @@ impl ImportsApi for ImportsFake {
         } else {
             Ok(session.clone())
         };
-        self.record(RecordedOperation {
-            session: Some(session.clone()),
-            ..entry(Operation::Discard)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                session: Some(session.clone()),
+                ..entry(Operation::Discard)
+            },
+        );
         result
     }
 
@@ -828,12 +878,15 @@ impl ImportsApi for ImportsFake {
         locale: Option<&str>,
     ) -> Result<Template, ImportsError> {
         let result = self.real.template(importer, format, locale).await;
-        self.record(RecordedOperation {
-            importer: Some(importer.to_owned()),
-            format: result.as_ref().ok().map(|template| template.format).or(format),
-            locale: locale.map(ToOwned::to_owned),
-            ..entry(Operation::Template)
-        });
+        self.record_ok(
+            &result,
+            RecordedOperation {
+                importer: Some(importer.to_owned()),
+                format: result.as_ref().ok().map(|template| template.format).or(format),
+                locale: locale.map(ToOwned::to_owned),
+                ..entry(Operation::Template)
+            },
+        );
         result
     }
 
@@ -843,7 +896,7 @@ impl ImportsApi for ImportsFake {
         } else {
             Ok(PruneReport::default())
         };
-        self.record(entry(Operation::Prune));
+        self.record_ok(&result, entry(Operation::Prune));
         result
     }
 
@@ -853,7 +906,7 @@ impl ImportsApi for ImportsFake {
         } else {
             Ok(SweepReport::default())
         };
-        self.record(entry(Operation::Sweep));
+        self.record_ok(&result, entry(Operation::Sweep));
         result
     }
 }
