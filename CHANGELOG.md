@@ -28,6 +28,7 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
 
 ### Fixed
 
+- The README importer example imports what it uses.
 - An undo whose job batch cannot be queued fails at once (`dispatch_failed`) instead of staying rolling back until the sweep.
 - A file-batch preview writes under the session lock and refuses a session a commit took meanwhile, instead of setting it back to previewed.
 - `ImportsFake` records an operation only when the call succeeded, like the PHP fake.

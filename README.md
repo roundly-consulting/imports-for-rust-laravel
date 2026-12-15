@@ -46,9 +46,12 @@ Describe one record type in an importer and register it with the provider:
 use imports_for_rust_laravel::data::ImportSource;
 use imports_for_rust_laravel::{
     Field, ImportContext, ImportOperation, ImportRow, ImportTarget, Importer, ImportsError, ImportsServiceProvider,
-    NaturalKey, Ownership, RecordWrite, imports,
+    ModelRef, NaturalKey, Ownership, RecordWrite, async_trait, imports,
 };
+use laravel::model::create;
+use options_for_rust_laravel::OptionsServiceProvider;
 
+// `Asset` is the host's own `#[model]` with `team_id`, `asset_tag` and `name` columns.
 struct AssetsImporter;
 
 #[async_trait]

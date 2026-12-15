@@ -7,14 +7,17 @@
 mod common;
 
 use common::{Team, User, team};
-use imports_for_rust_laravel::ModelRef;
-use imports_for_rust_laravel::async_trait;
+use imports_for_rust_laravel::BatchStatus;
+// The README's imports, as written.
 use imports_for_rust_laravel::data::ImportSource;
 use imports_for_rust_laravel::{
-    BatchStatus, Field, ImportContext, ImportOperation, ImportRow, ImportTarget, Importer, ImportsError,
-    ImportsServiceProvider, NaturalKey, Ownership, RecordWrite, imports,
+    Field, ImportContext, ImportOperation, ImportRow, ImportTarget, Importer, ImportsError, ImportsServiceProvider,
+    ModelRef, NaturalKey, Ownership, RecordWrite, async_trait, imports,
 };
-use laravel::model::{create, model};
+use laravel::model::create;
+use laravel::model::model;
+// The README's `use options_for_rust_laravel::OptionsServiceProvider;` feeds its provider lines,
+// which `common::configure_with` stands in for.
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 
