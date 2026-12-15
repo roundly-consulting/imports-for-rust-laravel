@@ -78,3 +78,75 @@ async fn a_file_of_another_type_is_refused(app: Application) -> laravel::Result<
     );
     Ok(())
 }
+
+/// The documents importer, but its duplicate check moves the session on to `committing`, like a
+/// commit racing the preview between its read and its final write.
+struct RacingDocuments;
+
+#[imports_for_rust_laravel::async_trait]
+impl imports_for_rust_laravel::FileImporter for RacingDocuments {
+    fn key(&self) -> String {
+        "racing".to_owned()
+    }
+
+    fn ownership(&self) -> imports_for_rust_laravel::Ownership {
+        common::DocumentsImporter.ownership()
+    }
+
+    async fn authorize(
+        &self,
+        actor: Option<&imports_for_rust_laravel::ModelRef>,
+        owner: &imports_for_rust_laravel::ModelRef,
+        operation: imports_for_rust_laravel::ImportOperation,
+    ) -> bool {
+        common::DocumentsImporter.authorize(actor, owner, operation).await
+    }
+
+    fn target(&self) -> imports_for_rust_laravel::ImportTarget {
+        common::DocumentsImporter.target()
+    }
+
+    fn accepts(&self) -> imports_for_rust_laravel::FileRules {
+        common::DocumentsImporter.accepts()
+    }
+
+    async fn create(
+        &self,
+        file: &imports_for_rust_laravel::ImportFile,
+        context: &imports_for_rust_laravel::ImportContext,
+    ) -> Result<imports_for_rust_laravel::RecordWrite, ImportsError> {
+        common::DocumentsImporter.create(file, context).await
+    }
+
+    fn duplicate_check(&self) -> imports_for_rust_laravel::FileDuplicates {
+        imports_for_rust_laravel::FileDuplicates::Using(std::sync::Arc::new(|_, _| {
+            Box::pin(async {
+                laravel::db::table("import_sessions")
+                    .filter(laravel::db::col("importer").eq("racing"))
+                    .update(laravel::db::values! { status: "committing" })
+                    .await?;
+                Ok(None)
+            })
+        }))
+    }
+}
+
+fn create_racing() -> Application {
+    common::configure_with(common::provider().file_importer(RacingDocuments)).create()
+}
+
+#[laravel::test(app = create_racing)]
+async fn a_file_preview_never_overwrites_a_session_a_commit_took(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (team, admin) = team("Acme").await?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let mut session = owner.upload_files("racing", files(), None).await?;
+    let error = session
+        .clone()
+        .preview(None)
+        .await
+        .expect_err("the commit took the session");
+    assert_eq!(error.http_status(), 409, "{error}");
+    assert_eq!(session.status().await?, SessionStatus::Committing);
+    Ok(())
+}
