@@ -347,3 +347,32 @@ async fn a_failing_listener_never_fails_committed_work(app: Application) -> lara
     assert_eq!(report.deleted, 4, "{report:?}");
     Ok(())
 }
+
+#[laravel::test(app = create)]
+async fn a_cancelled_file_batch_can_be_resumed(app: Application) -> laravel::Result<()> {
+    let (team, admin) = team("Acme").await?;
+    let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
+    let files = vec![
+        SpreadsheetFactory::file("a.txt", b"alpha").expect("a file"),
+        SpreadsheetFactory::file("b.txt", b"beta").expect("a file"),
+        SpreadsheetFactory::file("c.txt", b"gamma").expect("a file"),
+    ];
+    let mut session = owner
+        .upload_files("documents", files, None)
+        .await?
+        .preview(None)
+        .await?;
+    work(&app).await;
+    assert_eq!(session.status().await?, SessionStatus::Previewed);
+    let batch = session.commit().await?;
+    let mut batch = batch.cancel().await?;
+    work(&app).await;
+    assert_eq!(batch.status().await?, BatchStatus::Cancelled);
+
+    // A file session's `file_path` is its entries directory: it is still there, so the resume runs.
+    let mut batch = batch.resume().await?;
+    work(&app).await;
+    assert_eq!(batch.status().await?, BatchStatus::Completed);
+    assert_eq!(common::Document::query().count().await?, 3);
+    Ok(())
+}

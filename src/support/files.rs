@@ -33,6 +33,12 @@ pub(crate) async fn copy_to_local(disk: &str, path: &str, target: &Path) -> Resu
     Ok(())
 }
 
+/// Whether `path` is gone from `disk`: neither a file nor a directory (PHP's `Storage::missing()`,
+/// which is Flysystem's `has()`: a file batch's `file_path` is its `entries` directory).
+pub(crate) async fn missing(disk: &storage::Disk, path: &str) -> Result<bool, ImportsError> {
+    Ok(disk.missing(path).await? && !disk.directory_exists(path).await?)
+}
+
 /// A local copy of `path` on `disk` in `temp` named `name`; a missing file is a pruned one.
 pub(crate) async fn local(disk: &str, path: &str, temp: &Path, name: &str) -> Result<PathBuf, ImportsError> {
     if storage::disk(disk)?.missing(path).await? {

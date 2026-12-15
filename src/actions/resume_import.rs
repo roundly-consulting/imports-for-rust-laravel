@@ -6,7 +6,7 @@ use crate::enums::{BatchStatus, ImportOperation, SessionStatus, SourceFormat};
 use crate::error::{ImportsError, StateProblem};
 use crate::events::ImportResumed;
 use crate::models::ImportBatch;
-use crate::support::{clock, commits, keys, state};
+use crate::support::{clock, commits, files, keys, state};
 
 /// Resumes a failed or cancelled commit from its next chunk (a new job batch). Refused once the
 /// source file (or the XLSX working copy) was pruned.
@@ -36,13 +36,13 @@ impl ResumeImport {
         let disk = laravel::storage::disk(&session.file_disk)?;
         let working_missing = if session.format == Some(SourceFormat::Xlsx) {
             match &session.working_copy_path {
-                Some(path) => disk.missing(path).await?,
+                Some(path) => files::missing(&disk, path).await?,
                 None => true,
             }
         } else {
             false
         };
-        if session.file_pruned_at.is_some() || disk.missing(&session.file_path).await? || working_missing {
+        if session.file_pruned_at.is_some() || files::missing(&disk, &session.file_path).await? || working_missing {
             return Err(ImportsError::State(StateProblem::FilePruned));
         }
         let actor_id = actor.map(|actor| keys::host(actor, "actor")).transpose()?;

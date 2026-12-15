@@ -28,5 +28,6 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
 
 ### Fixed
 
+- A failed or cancelled file batch resumes again: its entries directory no longer counts as a pruned file.
 - `imports()` and the container lookups return an error outside an application instead of
   panicking; key checks use the toolkit's canonical parser.
