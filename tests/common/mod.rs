@@ -281,7 +281,7 @@ impl Importer for AssetsImporter {
         row: &ImportRow,
         _context: &ImportContext,
     ) -> Result<RecordWrite, ImportsError> {
-        let id: RecordKey = record.record_key().unwrap_or_default();
+        let id: RecordKey = record.record_key().unwrap_or_else(ImportKey::unmatched);
         update!(Asset::query().filter(Asset::id.eq(id)) {
             name: row.text("name").unwrap_or_default(),
             status: row.text("status").unwrap_or_else(|| "active".to_owned()),
@@ -447,7 +447,7 @@ impl Importer for PeopleImporter {
         row: &ImportRow,
         _context: &ImportContext,
     ) -> Result<RecordWrite, ImportsError> {
-        let id: RecordKey = record.record_key().unwrap_or_default();
+        let id: RecordKey = record.record_key().unwrap_or_else(ImportKey::unmatched);
         if record.text("status").as_deref() == Some("pending") {
             update!(Invitation::query().filter(Invitation::id.eq(id)) {
                 role: row.text("role").unwrap_or_else(|| "member".to_owned()),
@@ -461,7 +461,7 @@ impl Importer for PeopleImporter {
         if record.text("status").as_deref() == Some("accepted") {
             return Ok(RollbackOutcome::Kept);
         }
-        update!(Invitation::query().filter(Invitation::id.eq(record.record_key().unwrap_or_default())) {
+        update!(Invitation::query().filter(Invitation::id.eq(record.record_key().unwrap_or_else(ImportKey::unmatched))) {
             status: "revoked".to_owned(),
         })
         .await?;

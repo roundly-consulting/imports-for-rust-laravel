@@ -41,8 +41,8 @@ pub struct Country {
 }
 
 fn same_team(owner: &ModelRef) -> laravel::db::Condition {
-    // A key of another type names no team (the default key matches no row).
-    col("team_id").eq(HostKey::from_ref(&owner.id).unwrap_or_default())
+    // A key of another type names no team (the unmatched key matches no row).
+    col("team_id").eq(HostKey::from_ref(&owner.id).unwrap_or_else(ImportKey::unmatched))
 }
 
 /// Notes hang off any model (`owner_type` + `owner_id`); the country list is global and the
@@ -98,7 +98,7 @@ impl Importer for NotesImporter {
                     _ => None,
                 })
                 .and_then(|id| HostKey::from_ref(&id))
-                .unwrap_or_default(),
+                .unwrap_or_else(ImportKey::unmatched),
             title: row.text("title").unwrap_or_default(),
             country_id: row.reference_key::<RecordKey>("country"),
             author_id: row.reference_key::<HostKey>("author"),

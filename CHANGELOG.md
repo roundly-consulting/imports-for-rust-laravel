@@ -11,6 +11,10 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`, and
   `support::tx` tells retryable database errors from 0.3's `DatabaseError`.
 - The ZIP layer's CRC-32 comes from `crc32fast` (in Laravel Rust 0.3's tree) instead of `crc`.
+- With `ulid-keys`, `ulid-record-keys` or `ulid-ids`, `HostKey` / `RecordKey` / `ImportId` are the
+  toolkit's `LowerUlid`: ULIDs bind, store and print lower case, as PHP's `HasUlids` writes them, so
+  rows a PHP app wrote match and keyset walks over them move. An upper-case ULID is refused, and
+  `ImportKey` no longer requires `Default` (`ImportKey::unmatched()` instead) (breaking).
 
 ### Added
 

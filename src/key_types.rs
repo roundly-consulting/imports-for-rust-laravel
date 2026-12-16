@@ -13,9 +13,10 @@ pub type HostKey = i64;
 /// The key of an owner or an actor (the `uuid-keys` feature).
 #[cfg(user_keys = "uuid")]
 pub type HostKey = laravel::str::Uuid;
-/// The key of an owner or an actor (the `ulid-keys` feature).
+/// The key of an owner or an actor (the `ulid-keys` feature): bound and printed lower case, as
+/// PHP's `HasUlids` stores it.
 #[cfg(user_keys = "ulid")]
-pub type HostKey = laravel::str::Ulid;
+pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 
 /// The key of an imported record as `imported_records.record_id` and
 /// `import_row_results.matched_record_id` store it: the owner key type, unless a
@@ -26,9 +27,9 @@ pub type RecordKey = i64;
 /// The key of an imported record (UUID).
 #[cfg(record_keys = "uuid")]
 pub type RecordKey = laravel::str::Uuid;
-/// The key of an imported record (ULID).
+/// The key of an imported record (ULID, lower case).
 #[cfg(record_keys = "ulid")]
-pub type RecordKey = laravel::str::Ulid;
+pub type RecordKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 
 /// The package tables' own key (sessions, batches, row results, imported records): an
 /// auto-incrementing integer, or a version 7 UUID / ULID with the `uuid-ids` / `ulid-ids` feature
@@ -39,9 +40,9 @@ pub type ImportId = i64;
 /// The package tables' own key (the `uuid-ids` feature).
 #[cfg(primary_ids = "uuid")]
 pub type ImportId = laravel::str::Uuid;
-/// The package tables' own key (the `ulid-ids` feature).
+/// The package tables' own key (the `ulid-ids` feature, lower case).
 #[cfg(primary_ids = "ulid")]
-pub type ImportId = laravel::str::Ulid;
+pub type ImportId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 
 const fn named(uuid: bool, by_ulid: bool) -> &'static str {
     if uuid {
@@ -72,10 +73,10 @@ pub const fn primary_key_type() -> &'static str {
     named(cfg!(primary_ids = "uuid"), cfg!(primary_ids = "ulid"))
 }
 
-/// A key type the package reads keys of: `i64`, `Uuid` or `Ulid`, each only in its canonical
-/// spelling (a positive integer as `5` or `"5"`, never `"05"`, `"+5"`, `" 5"` or `0`; a UUID in
-/// lowercase; a ULID in uppercase, what PHP stores), so one row never answers to many spellings.
-pub trait ImportKey: laravel::model::ModelKey + Copy + Default + std::fmt::Display + Into<RefKey> {
+/// A key type the package reads keys of: `i64`, `Uuid` or the toolkit's `LowerUlid`, each only in
+/// its canonical spelling (a positive integer as `5` or `"5"`, never `"05"`, `"+5"`, `" 5"` or `0`;
+/// a UUID or a ULID in lower case, what PHP stores), so one row never answers to many spellings.
+pub trait ImportKey: laravel::model::ModelKey + Copy + std::fmt::Display + Into<RefKey> {
     /// `key` as this type, when it spells one canonically.
     fn from_ref(key: &RefKey) -> Option<Self>;
 
@@ -87,6 +88,10 @@ pub trait ImportKey: laravel::model::ModelKey + Copy + Default + std::fmt::Displ
     /// A key for a factory row: `1`, or a fresh UUID / ULID.
     #[doc(hidden)]
     fn placeholder(fake: &mut laravel::model::Faker) -> Self;
+
+    /// A key no row holds (`0`, the nil UUID, the zero ULID): what a query filters on for a
+    /// reference of another key type, so it matches nothing (the keys have no `Default`).
+    fn unmatched() -> Self;
 }
 
 impl ImportKey for i64 {
@@ -96,6 +101,10 @@ impl ImportKey for i64 {
 
     fn placeholder(_fake: &mut laravel::model::Faker) -> Self {
         1
+    }
+
+    fn unmatched() -> Self {
+        0
     }
 }
 
@@ -115,15 +124,23 @@ impl ImportKey for laravel::str::Uuid {
     fn placeholder(fake: &mut laravel::model::Faker) -> Self {
         fake.uuid()
     }
+
+    fn unmatched() -> Self {
+        Self::nil()
+    }
 }
 
-impl ImportKey for laravel::str::Ulid {
+impl ImportKey for package_toolkit_for_rust_laravel::ulid::LowerUlid {
     fn from_ref(key: &RefKey) -> Option<Self> {
         canonical(key)
     }
 
     fn placeholder(fake: &mut laravel::model::Faker) -> Self {
-        fake.ulid()
+        fake.ulid().into()
+    }
+
+    fn unmatched() -> Self {
+        laravel::str::Ulid::from(0_u128).into()
     }
 }
 
@@ -148,15 +165,16 @@ mod tests {
 
     #[test]
     fn uuids_and_ulids_are_read_only_in_their_stored_case() {
+        type LowerUlid = package_toolkit_for_rust_laravel::ulid::LowerUlid;
         let lower = "0193b6a2-6f1e-7c3a-9d2b-4c5e6f708192";
         let read = laravel::str::Uuid::from_text(lower);
         assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(lower));
         assert_eq!(laravel::str::Uuid::from_text(&lower.to_uppercase()), None);
         assert_eq!(laravel::str::Uuid::from_ref(&RefKey::Int(5)), None);
-        let upper = "01HZY3M5Q8V2N4K6R9T0W1X2Y3";
-        let read = laravel::str::Ulid::from_text(upper);
-        assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(upper));
-        assert_eq!(laravel::str::Ulid::from_text(&upper.to_lowercase()), None);
+        let lower = "01hzy3m5q8v2n4k6r9t0w1x2y3";
+        let read = LowerUlid::from_text(lower);
+        assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(lower));
+        assert_eq!(LowerUlid::from_text(&lower.to_uppercase()), None);
     }
 
     #[test]

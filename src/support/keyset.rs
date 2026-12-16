@@ -3,8 +3,8 @@
 use std::fmt::Display;
 
 /// Fails when a page holds a key at or before the walk's cursor `after`: the next page would repeat
-/// this one forever. Laravel Rust binds a ULID upper case, so a table holding lower-case ULIDs (PHP's
-/// `HasUlids`) compares every row as greater than the cursor.
+/// this one forever: a table holding upper-case ULIDs (not what PHP's `HasUlids` writes) compares
+/// every row as greater than the lower-case cursor.
 pub(crate) fn advanced<'a, K: PartialOrd + Display + 'a>(
     table: &str,
     after: Option<&K>,
@@ -15,7 +15,7 @@ pub(crate) fn advanced<'a, K: PartialOrd + Display + 'a>(
     };
     if keys.into_iter().any(|key| key <= after) {
         return Err(laravel::Error::msg(format!(
-            "Paging [{table}] stopped: the keys did not move past [{after}]. ULID keys must be stored upper case."
+            "Paging [{table}] stopped: the keys did not move past [{after}]. ULID keys must be stored lower case."
         )));
     }
     Ok(())

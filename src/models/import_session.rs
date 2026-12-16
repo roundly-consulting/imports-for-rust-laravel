@@ -208,7 +208,7 @@ impl ImportSessionFactory {
     #[must_use]
     pub fn owner(self, owner: &ModelRef) -> Self {
         let kind = owner.kind.clone();
-        let id = crate::support::keys::host(owner, "owner").unwrap_or_default();
+        let id = crate::support::keys::host(owner, "owner").unwrap_or_else(|_| crate::ImportKey::unmatched());
         self.state(move |row, _| row.owner_type(&kind).owner_id(id))
     }
 

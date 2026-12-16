@@ -60,11 +60,11 @@ async fn string_keyed_owners_are_stored_by_their_keys(app: Application) -> larav
     let stored = ImportSession::query().find(session.id()).await?.expect("the session");
     assert_eq!(stored.owner_id, team.id);
     assert_eq!(stored.actor_id, Some(admin.id));
-    // The column holds the key as PHP writes it: a UUID in lowercase, a ULID in uppercase.
+    // The column holds the key as PHP writes it: UUIDs and ULIDs lower case.
     let column: Option<String> = laravel::db::table("import_sessions")
         .value::<String>(laravel::db::col("owner_id"))
         .await?;
-    assert_eq!(column, Some(team.id.to_string()));
+    assert_eq!(column, Some(team.id.to_string().to_lowercase()));
     assert_eq!(owner.sessions(None, &[]).await?.count().await?, 1);
     Ok(())
 }
@@ -199,9 +199,8 @@ async fn the_key_type_settings_must_name_the_built_types() {
     assert_eq!(error.is_empty(), record_key_type() == host_key_type(), "{error}");
 }
 
-// Laravel Rust binds a ULID upper case and PHP's `HasUlids` stores it lower case, so a cursor over
-// lower-case session keys never moves: each walk stops with an error instead of repeating a page
-// forever.
+/// Q28: ULID package keys bind lower case, as PHP's `HasUlids` stores them, so each keyset walk over
+/// sessions PHP wrote moves past every page.
 #[cfg(primary_ids = "ulid")]
 mod lower_case_ulids {
     use super::*;
@@ -227,21 +226,15 @@ mod lower_case_ulids {
         Ok(())
     }
 
-    async fn stops<T: std::fmt::Debug>(
+    async fn walks<T: std::fmt::Debug>(
         walk: impl std::future::Future<Output = Result<T, ImportsError>>,
     ) -> laravel::Result<()> {
         let walked = tokio::time::timeout(Duration::from_secs(30), walk).await;
         let Ok(walked) = walked else {
             panic!("it repeated a page forever");
         };
-        // SQLite compares bytes: every lower-case key sorts after the upper-case cursor, so the walk
-        // must stop with an error. PostgreSQL's default collation orders letters case-insensitively,
-        // so there it may finish.
-        if std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite") {
-            let Err(error) = walked else {
-                panic!("the walk must stop with an error, got {walked:?}");
-            };
-            assert!(error.to_string().contains("did not move past"), "{error}");
+        if let Err(error) = walked {
+            panic!("the walk must finish, got {error}");
         }
         Ok(())
     }
@@ -253,23 +246,23 @@ mod lower_case_ulids {
     }
 
     #[laravel::test(app = common::create)]
-    async fn the_sweep_stops(app: Application) -> laravel::Result<()> {
+    async fn the_sweep_walks_every_page(app: Application) -> laravel::Result<()> {
         sessions(values! { file_size: 0 }).await?;
         app.travel(3.days());
-        stops(async { imports().await?.sweep().await }).await
+        walks(async { imports().await?.sweep().await }).await
     }
 
     #[laravel::test(app = common::create)]
-    async fn pruning_files_stops(app: Application) -> laravel::Result<()> {
+    async fn pruning_files_walks_every_page(app: Application) -> laravel::Result<()> {
         sessions(values! { file_size: 0 }).await?;
         app.travel(31.days());
-        stops(async { imports().await?.prune().await }).await
+        walks(async { imports().await?.prune().await }).await
     }
 
     #[laravel::test(app = create_with_history)]
-    async fn pruning_history_stops(app: Application) -> laravel::Result<()> {
+    async fn pruning_history_walks_every_page(app: Application) -> laravel::Result<()> {
         sessions(values! { file_pruned_at: laravel::now().timestamp() }).await?;
         app.travel(2.days());
-        stops(async { imports().await?.prune().await }).await
+        walks(async { imports().await?.prune().await }).await
     }
 }

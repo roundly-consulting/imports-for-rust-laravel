@@ -306,7 +306,7 @@ impl OwnerImports {
 
     /// Every session of this owner: the scoping boundary, before any authorization.
     fn scope(&self) -> Builder<ImportSession> {
-        let id = keys::host(&self.owner, "owner").unwrap_or_default();
+        let id = keys::host(&self.owner, "owner").unwrap_or_else(|_| crate::ImportKey::unmatched());
         ImportSession::not_trashed()
             .filter(ImportSession::owner_type.eq(self.owner.kind.clone()))
             .filter(ImportSession::owner_id.eq(id))
