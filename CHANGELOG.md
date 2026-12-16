@@ -15,6 +15,9 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
   toolkit's `LowerUlid`: ULIDs bind, store and print lower case, as PHP's `HasUlids` writes them, so
   rows a PHP app wrote match and keyset walks over them move. An upper-case ULID is refused, and
   `ImportKey` no longer requires `Default` (`ImportKey::unmatched()` instead) (breaking).
+- `IMPORTS_TIMEZONE` takes `UTC` and PHP's `timezone_identifiers_list()` names only (the toolkit's
+  `timezone::is_valid`), as the twin's `ImportsConfig::timezone()`: a backward-compatible link
+  (`US/Eastern`) or another case no longer boots.
 
 ### Added
 

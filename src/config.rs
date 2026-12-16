@@ -579,6 +579,10 @@ impl ImportsConfig {
         if name.is_empty() {
             return Ok(jiff::tz::TimeZone::UTC);
         }
+        // PHP checks `timezone_identifiers_list()` + `UTC`: no backward-compatible links.
+        if !package_toolkit_for_rust_laravel::timezone::is_valid(name) {
+            return Err(ImportsError::invalid_value("IMPORTS_TIMEZONE", "a timezone identifier"));
+        }
         jiff::tz::TimeZone::get(name)
             .map_err(|_| ImportsError::invalid_value("IMPORTS_TIMEZONE", "a timezone identifier"))
     }
@@ -782,6 +786,30 @@ mod tests {
         assert_eq!(iso_duration("P1Y"), Some(Duration::from_hours(8784)));
         for bad in ["", "P", "PT", "7D", "P7", "PD", "P0D", "PT6", "P1DT", "P1D2Y", "p7d"] {
             assert_eq!(iso_duration(bad), None, "{bad}");
+        }
+    }
+
+    /// Q38: `IMPORTS_TIMEZONE` takes PHP's `timezone_identifiers_list()` and `UTC` only, spelled
+    /// exactly: no backward-compatible links, no other case.
+    #[test]
+    fn the_timezone_takes_php_identifiers_only() {
+        let zone = |name: &str| {
+            let mut config = ImportsConfig::defaults();
+            config.timezone = name.to_owned();
+            config.timezone().is_ok()
+        };
+        for valid in ["", "UTC", "Europe/Bratislava", "America/New_York"] {
+            assert!(zone(valid), "{valid}");
+        }
+        for invalid in [
+            "US/Eastern",
+            "Etc/UTC",
+            "Europe/Kiev",
+            "europe/bratislava",
+            "Mars/Olympus",
+            "+01:00",
+        ] {
+            assert!(!zone(invalid), "{invalid}");
         }
     }
 
