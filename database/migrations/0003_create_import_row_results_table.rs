@@ -1,9 +1,9 @@
 //! The `import_row_results` table: the preview's exceptions (a clean file stores no rows), one
 //! result per spreadsheet row.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("import_row_results", |table| {
             #[cfg(primary_ids = "bigint")]

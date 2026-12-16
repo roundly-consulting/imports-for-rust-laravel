@@ -40,12 +40,12 @@ ulid-ids = []
 features = ["sqlite", "testing"]
 
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false, features = ["database"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
 package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
 options-for-rust-laravel = { version = "0.1", path = "../options-for-rust-laravel" }
 enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
 crypto-for-rust-laravel = { version = "0.1", path = "../crypto-for-rust-laravel" }
-crc = "3"
+crc32fast = "1"
 deunicode = "1"
 futures-util = "0.3"
 hex = "0.4"
@@ -61,7 +61,7 @@ tracing = "0.1"
 [dev-dependencies]
 # Integration tests need `SpreadsheetFactory` whatever features the run names.
 imports-for-rust-laravel = { path = ".", features = ["testing"] }
-laravel-rust = { version = "0.2", default-features = false, features = ["database-sqlite"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
 testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 base64 = "0.23"

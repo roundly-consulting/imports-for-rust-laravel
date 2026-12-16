@@ -2,7 +2,7 @@
 //! Teams and users (owners, actors) are keyed as the build keys hosts; vendors, assets,
 //! invitations, documents, notes and countries (the imported records) as it keys records.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// The primary key of a table keyed by the `$axis` cfg.
 macro_rules! primary {
@@ -29,7 +29,7 @@ macro_rules! key {
     }};
 }
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("teams", |table| {
             primary!(user_keys, table);

@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use miniz_oxide::inflate::stream::{InflateState, inflate};
 use miniz_oxide::{DataFormat, MZError, MZFlush, MZStatus};
 
-use super::CRC32;
+use super::crc32;
 use crate::enums::RejectionReason;
 use crate::error::FileRejection;
 
@@ -402,7 +402,7 @@ impl ZipArchive {
             input_end: 0,
             input_done: false,
             finished: false,
-            digest: CRC32.digest(),
+            digest: crc32(),
             expected_crc: entry.crc,
             budget,
             checked: false,
@@ -441,7 +441,7 @@ pub(crate) struct EntryReader {
     input_end: usize,
     input_done: bool,
     finished: bool,
-    digest: crc::Digest<'static, u32>,
+    digest: crc32fast::Hasher,
     expected_crc: u32,
     budget: Option<Arc<Mutex<ByteBudget>>>,
     checked: bool,

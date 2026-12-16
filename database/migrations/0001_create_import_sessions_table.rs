@@ -1,9 +1,9 @@
 //! The `import_sessions` table, column for column the PHP twin's migration: one row per upload,
 //! from mapping through preview, commit and undo.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("import_sessions", |table| {
             #[cfg(primary_ids = "bigint")]

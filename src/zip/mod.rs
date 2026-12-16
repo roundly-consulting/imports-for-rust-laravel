@@ -1,4 +1,4 @@
-//! A minimal ZIP container, hand-written on `miniz_oxide` + `crc` (plan D12): the reader behind
+//! A minimal ZIP container, hand-written on `miniz_oxide` + `crc32fast` (plan D12): the reader behind
 //! XLSX workbooks and file-batch archives, and the writer behind the XLSX writer.
 //!
 //! The reader is the PHP twin's `ZipGuard` + libzip's `CHECKCONS` open: the central directory is
@@ -14,5 +14,7 @@ pub(crate) use guard::{ArchiveEntry, ArchiveLimits, EntryName, extract, inspect_
 pub(crate) use reader::{ByteBudget, EntryCap, EntryReader, ZipArchive};
 pub(crate) use writer::ZipWriter;
 
-/// The CRC-32 ZIP uses.
-pub(crate) static CRC32: crc::Crc<u32> = crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC);
+/// A running CRC-32 (ISO-HDLC), the checksum ZIP uses.
+pub(crate) fn crc32() -> crc32fast::Hasher {
+    crc32fast::Hasher::new()
+}

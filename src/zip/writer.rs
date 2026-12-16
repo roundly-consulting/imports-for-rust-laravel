@@ -8,7 +8,7 @@ use miniz_oxide::deflate::core::{CompressorOxide, create_comp_flags_from_zip_par
 use miniz_oxide::deflate::stream::deflate;
 use miniz_oxide::{MZFlush, MZStatus};
 
-use super::CRC32;
+use super::crc32;
 
 /// 1980-01-01 00:00 in MS-DOS format: fixed, so the same input gives the same archive.
 const DOS_DATE: u16 = 0x0021;
@@ -63,7 +63,7 @@ impl ZipWriter {
         self.out.write_all(&header)?;
 
         let mut compressor = CompressorOxide::new(create_comp_flags_from_zip_params(6, 0, 0));
-        let mut digest = CRC32.digest();
+        let mut digest = crc32();
         let mut input = vec![0_u8; 64 * 1024];
         let mut output = vec![0_u8; 64 * 1024];
         let mut size: u64 = 0;

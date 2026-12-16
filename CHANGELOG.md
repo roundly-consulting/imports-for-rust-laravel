@@ -6,6 +6,12 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
 
 ## Unreleased
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`, and
+  `support::tx` tells retryable database errors from 0.3's `DatabaseError`.
+- The ZIP layer's CRC-32 comes from `crc32fast` (in Laravel Rust 0.3's tree) instead of `crc`.
+
 ### Added
 
 - UUID and ULID keys, the PHP twin's three key-type settings as features: `uuid-keys` / `ulid-keys`

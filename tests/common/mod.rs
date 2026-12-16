@@ -251,7 +251,7 @@ impl Importer for AssetsImporter {
             "boom" => return Err(ImportsError::Row("The row exploded.".to_owned())),
             "crash" => return Err(ImportsError::Framework(laravel::Error::msg("The disk is gone."))),
             flaky if flaky.starts_with("flaky") && flaky_fails(flaky) => {
-                return Err(ImportsError::Framework(laravel::db::sqlx::Error::PoolTimedOut.into()));
+                return Err(ImportsError::Framework(laravel::db::DatabaseError::PoolTimedOut.into()));
             }
             _ => {}
         }

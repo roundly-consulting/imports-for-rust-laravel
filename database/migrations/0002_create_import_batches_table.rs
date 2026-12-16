@@ -1,8 +1,8 @@
 //! The `import_batches` table: one commit of a session, its chunks and its undo.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("import_batches", |table| {
             #[cfg(primary_ids = "bigint")]

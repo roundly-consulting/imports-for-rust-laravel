@@ -1,6 +1,6 @@
 //! The host table an importer writes to, and a host row read without knowing its type.
 
-use laravel::db::{self, AnyRow, Expr, FromRow, IntoExpr, col};
+use laravel::db::{self, Expr, FromRow, IntoExpr, Row, col};
 use laravel::model::Model;
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
@@ -215,7 +215,7 @@ impl Record {
 }
 
 impl FromRow for Record {
-    fn from_row(row: &AnyRow) -> laravel::Result<Self> {
+    fn from_row(row: &Row) -> laravel::Result<Self> {
         let names: Vec<String> = row.column_names().into_iter().map(ToOwned::to_owned).collect();
         Ok(Self {
             morph: String::new(),
@@ -229,7 +229,7 @@ impl FromRow for Record {
     }
 }
 
-fn read(row: &AnyRow, index: usize) -> Value {
+fn read(row: &Row, index: usize) -> Value {
     macro_rules! attempt {
         ($($ty:ty => $make:expr),* $(,)?) => {$(
             if let Ok(value) = row.try_get::<Option<$ty>>(index) {

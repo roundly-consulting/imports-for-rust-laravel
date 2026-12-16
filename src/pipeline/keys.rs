@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use laravel::db::sqlx::AssertSqlSafe;
+use laravel::db::AssertSqlSafe;
 use laravel::db::{Condition, Expr, col};
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::Value;

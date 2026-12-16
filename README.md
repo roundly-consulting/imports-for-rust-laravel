@@ -25,7 +25,7 @@ background commits and undo. Readers and the XLSX writer are built in, hardened 
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2.
+Requires Rust 1.99 and Laravel Rust 0.3.
 
 ```bash
 cargo add imports-for-rust-laravel

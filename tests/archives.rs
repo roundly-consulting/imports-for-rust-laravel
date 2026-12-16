@@ -9,8 +9,6 @@ use imports_for_rust_laravel::{ImportsError, RejectionReason, SpreadsheetFactory
 use laravel::testing::prelude::*;
 use miniz_oxide::deflate::compress_to_vec;
 
-const CRC32: crc::Crc<u32> = crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC);
-
 /// One entry of a crafted archive; every header field is under the test's control.
 #[derive(Clone)]
 struct Craft {
@@ -43,7 +41,7 @@ fn zip(entries: &[Craft]) -> Vec<u8> {
         } else {
             craft.content.clone()
         };
-        let crc = CRC32.checksum(&craft.content);
+        let crc = crc32fast::hash(&craft.content);
         let size = craft
             .declared
             .unwrap_or(u32::try_from(craft.content.len()).expect("small"));

@@ -42,14 +42,21 @@ pub(crate) fn is_infrastructure(error: &laravel::Error) -> bool {
     if db::is_lost_connection(error) {
         return true;
     }
-    if let Some(db::sqlx::Error::Database(database)) = error.downcast_ref::<db::sqlx::Error>() {
-        if database
-            .code()
-            .is_some_and(|code| matches!(code.as_ref(), "40001" | "40P01" | "1213" | "1205" | "5" | "6"))
+    let Some(error) = error.downcast_ref::<db::DatabaseError>() else {
+        return false;
+    };
+    if let Some(server) = error.as_server_error() {
+        if matches!(
+            server.kind,
+            db::ErrorKind::Deadlock | db::ErrorKind::SerializationFailure | db::ErrorKind::Busy | db::ErrorKind::Locked
+        ) || server
+            .code
+            .as_deref()
+            .is_some_and(|code| matches!(code, "40001" | "40P01" | "1213" | "1205" | "5" | "6"))
+            || server.mysql_errno.is_some_and(|errno| matches!(errno, 1205 | 1213))
         {
             return true;
         }
-        let message = database.message();
         return [
             "Deadlock found when trying to get lock",
             "deadlock detected",
@@ -62,10 +69,10 @@ pub(crate) fn is_infrastructure(error: &laravel::Error) -> bool {
             "WSREP detected deadlock/conflict and aborted the transaction. Try restarting the transaction",
         ]
         .iter()
-        .any(|needle| message.contains(needle));
+        .any(|needle| server.message.contains(needle));
     }
     matches!(
-        error.downcast_ref::<db::sqlx::Error>(),
-        Some(db::sqlx::Error::PoolTimedOut | db::sqlx::Error::PoolClosed | db::sqlx::Error::Io(_))
+        error,
+        db::DatabaseError::PoolTimedOut | db::DatabaseError::PoolClosed | db::DatabaseError::Io(_)
     )
 }
