@@ -18,13 +18,29 @@ use imports_for_rust_laravel::{
 };
 use laravel::testing::prelude::*;
 
-/// The other case of a key: a UUID upper-cased, a ULID lower-cased (neither is what PHP stores).
+/// The other case of a key: upper case for the lower-case UUID or ULID PHP stores.
 fn respelled(key: &str) -> String {
     if key.chars().any(|c| c.is_ascii_lowercase()) {
         key.to_uppercase()
     } else {
         key.to_lowercase()
     }
+}
+
+/// A key in mixed case: its first letter upper-cased. Laravel Rust 0.4 parses a mixed-case ULID, so
+/// this pins that the package still refuses it.
+fn mixed(key: &str) -> String {
+    let mut done = false;
+    key.chars()
+        .map(|c| {
+            if !done && c.is_ascii_lowercase() {
+                done = true;
+                c.to_ascii_uppercase()
+            } else {
+                c
+            }
+        })
+        .collect()
 }
 
 async fn boot_error(envs: &[(&'static str, &str)]) -> String {
@@ -77,6 +93,7 @@ async fn an_owner_or_actor_of_another_key_type_is_refused(app: Application) -> l
     for owner in [
         ModelRef::new("Team", 5),
         ModelRef::new("Team", respelled(&team.id.to_string())),
+        ModelRef::new("Team", mixed(&team.id.to_string())),
         ModelRef::new("Team", format!(" {}", team.id)),
     ] {
         let error = imports()
@@ -161,7 +178,7 @@ async fn package_rows_are_keyed_by_the_built_type(app: Application) -> laravel::
         .assert_ok()
         .assert_json_path("data.id", id.as_str());
     // Another spelling of the key, or an integer, names no session.
-    for other in [respelled(&id), "1".to_owned()] {
+    for other in [respelled(&id), mixed(&id), "1".to_owned()] {
         app.get(format!("/api/imports/sessions/{other}"))
             .acting_as(&user)
             .await
@@ -169,6 +186,10 @@ async fn package_rows_are_keyed_by_the_built_type(app: Application) -> laravel::
     }
     assert!(matches!(
         owner.session(&respelled(&id)).await.err(),
+        Some(ImportsError::SessionNotFound)
+    ));
+    assert!(matches!(
+        owner.session(&mixed(&id)).await.err(),
         Some(ImportsError::SessionNotFound)
     ));
     assert!(owner.session(&id).await.is_ok());

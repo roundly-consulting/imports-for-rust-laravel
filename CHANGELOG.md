@@ -4,6 +4,18 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`), with `package-toolkit-for-rust-laravel`,
+  `options-for-rust-laravel`, `enums-for-rust-laravel` and `crypto-for-rust-laravel` 0.2.
+- **Breaking:** with a ULID feature (`ulid-keys`, `ulid-record-keys`, `ulid-ids`), `HostKey`,
+  `RecordKey` and `ImportId` are `laravel::str::Ulid` instead of the toolkit's removed `LowerUlid`,
+  and `ImportKey` is implemented for it. Keys still bind and store lower case; upper- and mixed-case
+  spellings still name nothing (`SessionNotFound`, a 404), although `Ulid` itself now parses mixed
+  case.
+
 ## 0.1.0 - 2026-12-16
 
 ### Changed

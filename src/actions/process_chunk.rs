@@ -85,7 +85,8 @@ impl ProcessChunk {
             ),
             index,
         };
-        super::in_owner(&scope, &owner, async {
+        // Boxed: the chunk's future outgrew `large_futures` on Laravel Rust 0.4.
+        Box::pin(super::in_owner(&scope, &owner, async {
             if first
                 && !definition
                     .authorize(committer.as_ref(), &owner, ImportOperation::Commit)
@@ -129,7 +130,7 @@ impl ProcessChunk {
                 }
             }
             Ok(())
-        })
+        }))
         .await
     }
 }

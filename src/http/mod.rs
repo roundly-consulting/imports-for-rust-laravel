@@ -238,7 +238,7 @@ async fn importers_index<U: ApiUser>(request: Request) -> laravel::Result<Respon
 
 #[laravel::query]
 struct TemplateQuery {
-    #[validate(one_of("xlsx", "csv"))]
+    #[validate(one_of(["xlsx", "csv"]))]
     format: Option<String>,
     #[validate(max_length(16), regex(r"\A[A-Za-z_-]+\z"))]
     locale: Option<String>,
@@ -308,13 +308,13 @@ struct UploadInput {
     sheet: Option<String>,
     #[validate(min_value(1), max_value(1000))]
     sheet_index: Option<u32>,
-    #[validate(one_of(",", ";", "|", "tab"))]
+    #[validate(one_of([",", ";", "|", "tab"]))]
     delimiter: Option<String>,
     #[validate(min_value(1), max_value(1000))]
     header_row: Option<u64>,
     #[validate(max_length(16), regex(r"\A[A-Za-z_-]+\z"))]
     locale: Option<String>,
-    #[validate(one_of("skip", "update", "create_new"))]
+    #[validate(one_of(["skip", "update", "create_new"]))]
     mode: Option<String>,
 }
 
@@ -454,7 +454,7 @@ struct SourceInput {
     sheet: Option<String>,
     #[validate(min_value(1), max_value(1000))]
     sheet_index: Option<u32>,
-    #[validate(one_of(",", ";", "|", "tab"))]
+    #[validate(one_of([",", ";", "|", "tab"]))]
     delimiter: Option<String>,
     #[validate(min_value(1), max_value(1000))]
     header_row: Option<u64>,
@@ -650,7 +650,7 @@ async fn sessions_save_mapping<U: ApiUser>(
 #[derive(Deserialize, laravel::validation::Validate)]
 #[validate(anyone)]
 struct ModeInput {
-    #[validate(required, one_of("skip", "update", "create_new"))]
+    #[validate(required, one_of(["skip", "update", "create_new"]))]
     mode: String,
 }
 
@@ -702,7 +702,7 @@ async fn preview_show<U: ApiUser>(Params(session): Params<String>, request: Requ
 
 #[laravel::query]
 struct RowsQuery {
-    #[validate(one_of("invalid", "duplicates", "updates", "creates", "skips", "flagged", "all"))]
+    #[validate(one_of(["invalid", "duplicates", "updates", "creates", "skips", "flagged", "all"]))]
     status: Option<String>,
     #[validate(min_value(1), max_value(100))]
     per_page: Option<u64>,
@@ -838,7 +838,7 @@ async fn batches_rollback<U: ApiUser>(Params(batch): Params<String>, request: Re
 
 #[laravel::query]
 struct RecordsQuery {
-    #[validate(one_of("created", "linked", "updated"))]
+    #[validate(one_of(["created", "linked", "updated"]))]
     action: Option<String>,
     #[validate(min_value(1), max_value(100))]
     per_page: Option<u64>,
