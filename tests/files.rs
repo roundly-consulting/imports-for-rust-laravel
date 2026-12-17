@@ -7,6 +7,22 @@ use imports_for_rust_laravel::data::UploadedFile;
 use imports_for_rust_laravel::{BatchStatus, ImportsError, SessionStatus, SpreadsheetFactory, imports};
 use laravel::testing::prelude::*;
 
+fn is_upper_ulid(text: &str) -> bool {
+    text.len() == 26
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (byte.is_ascii_uppercase() && !b"ILOU".contains(&byte)))
+}
+
+#[test]
+fn factory_files_are_named_after_an_upper_case_ulid() {
+    // PHP's SpreadsheetFactory names its temp files after `Str::ulid()` (upper case).
+    let file = SpreadsheetFactory::file("contract.pdf", b"%PDF-1.4").expect("a file");
+    let stem = file.path.file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
+    assert!(is_upper_ulid(stem), "{}", file.path.display());
+    let _ = std::fs::remove_file(&file.path);
+}
+
 fn files() -> Vec<UploadedFile> {
     vec![
         SpreadsheetFactory::file("contract.pdf", b"%PDF-1.4 contract").expect("a file"),
@@ -30,6 +46,15 @@ async fn files_and_zip_entries_become_documents(app: Application) -> laravel::Re
     let mut names: Vec<&str> = documents.iter().map(|document| document.name.as_str()).collect();
     names.sort_unstable();
     assert_eq!(names, ["a.txt", "b.txt", "contract.pdf"]);
+    // `store_on` names the copy after an upper-case ULID, as PHP's `Str::ulid()` prints it.
+    for document in &documents {
+        let stem = document
+            .path
+            .strip_prefix("imported/")
+            .and_then(|name| name.split('.').next())
+            .unwrap_or_default();
+        assert!(is_upper_ulid(stem), "{}", document.path);
+    }
 
     // The same files again are duplicates of the first batch (the ledger check).
     let mut again = owner

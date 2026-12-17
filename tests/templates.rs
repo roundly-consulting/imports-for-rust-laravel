@@ -81,6 +81,13 @@ async fn long_dropdowns_move_to_a_hidden_lists_sheet(app: Application) -> larave
         .template("countries", Some(TemplateFormat::Xlsx), None)
         .await?;
     let path = template.to_temporary_file(None)?;
+    // PHP's `Template::toTemporaryFile` names the copy after `Str::ulid()` (upper case).
+    let stem = path.file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
+    assert!(
+        stem.len() == 26 && stem.bytes().all(|byte| !byte.is_ascii_lowercase()),
+        "{}",
+        path.display()
+    );
     let file = SpreadsheetFile::open(&path, imports_for_rust_laravel::ReadOptions::from_config()?)?;
     let sheets: Vec<(String, bool)> = file
         .sheets()

@@ -321,9 +321,9 @@ impl ImportFile {
     /// When either disk fails.
     pub async fn store_on(&self, disk: &str, directory: Option<&str>) -> Result<String, ImportsError> {
         let name = if self.extension.is_empty() {
-            laravel::str::ulid().to_string()
+            crate::support::ulid_text()
         } else {
-            format!("{}.{}", laravel::str::ulid(), self.extension)
+            format!("{}.{}", crate::support::ulid_text(), self.extension)
         };
         let path = match directory.map(|directory| directory.trim_matches('/')) {
             Some(directory) if !directory.is_empty() => format!("{directory}/{name}"),

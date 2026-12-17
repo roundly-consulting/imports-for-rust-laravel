@@ -96,7 +96,7 @@ impl Template {
     /// When the copy fails.
     pub fn to_temporary_file(self, target: Option<&Path>) -> Result<PathBuf, ImportsError> {
         let target = target.map_or_else(
-            || std::env::temp_dir().join(format!("{}.{}", laravel::str::ulid(), self.format.as_str())),
+            || std::env::temp_dir().join(format!("{}.{}", crate::support::ulid_text(), self.format.as_str())),
             Path::to_path_buf,
         );
         std::fs::copy(&self.path, &target)?;

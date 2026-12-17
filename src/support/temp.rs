@@ -17,9 +17,14 @@ use crate::config::ImportsConfig;
 pub(crate) fn directory() -> io::Result<PathBuf> {
     let root = ImportsConfig::current().tmp_path();
     create_private(&root, true)?;
-    let directory = root.join(format!("{}-{}", std::process::id(), laravel::str::ulid()));
+    let directory = root.join(operation_name());
     create_private(&directory, false)?;
     Ok(directory)
+}
+
+/// `<pid>-<ULID>`, the name `sweep` recognises.
+fn operation_name() -> String {
+    format!("{}-{}", std::process::id(), super::ulid_text())
 }
 
 fn create_private(path: &Path, recursive: bool) -> io::Result<()> {
@@ -116,5 +121,10 @@ mod tests {
         assert!(!is_operation_name("123-01arz3ndektsv4rrffq69g5fav"));
         assert!(!is_operation_name("abc-01ARZ3NDEKTSV4RRFFQ69G5FAV"));
         assert!(!is_operation_name("uploads"));
+    }
+
+    #[test]
+    fn a_new_operation_directory_is_one_the_sweep_recognises() {
+        assert!(is_operation_name(&operation_name()), "{}", operation_name());
     }
 }

@@ -16,6 +16,13 @@ All notable changes to `imports-for-rust-laravel` are documented in this file. T
   spellings still name nothing (`SessionNotFound`, a 404), although `Ulid` itself now parses mixed
   case.
 
+### Fixed
+
+- Generated ULID names are upper case again, as PHP's `Str::ulid()` prints them: `ImportFile::store_on`
+  file names, `SpreadsheetFactory` files, `Template::to_temporary_file` and the temp operation
+  directories (Laravel Rust 0.4's `Ulid` prints lower case). The temp directories now match the
+  `imports:sweep` pattern again, so a crashed worker's leftovers are swept.
+
 ## 0.1.0 - 2026-12-16
 
 ### Changed

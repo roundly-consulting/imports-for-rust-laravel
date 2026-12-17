@@ -212,7 +212,7 @@ impl UploadedFile {
 fn path(extension: &str) -> io::Result<PathBuf> {
     let directory = std::env::temp_dir().join("roundly-imports-factory");
     std::fs::create_dir_all(&directory)?;
-    Ok(directory.join(format!("{}.{extension}", laravel::str::ulid())))
+    Ok(directory.join(format!("{}.{extension}", crate::support::ulid_text())))
 }
 
 fn text(cell: &CellValue) -> String {
