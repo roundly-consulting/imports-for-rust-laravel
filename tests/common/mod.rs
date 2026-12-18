@@ -560,6 +560,11 @@ pub fn provider() -> ImportsServiceProvider {
 }
 
 pub fn configure_with(provider: ImportsServiceProvider) -> ApplicationBuilder {
+    configure_without_refresh(provider).refresh_database()
+}
+
+/// The workbench without the per-test transaction (a test that runs DDL on MySQL).
+pub fn configure_without_refresh(provider: ImportsServiceProvider) -> ApplicationBuilder {
     testing_for_rust_laravel::app::configure(DIR, OptionsServiceProvider::new())
         .with_providers(move |providers| {
             providers.add(provider);
@@ -581,7 +586,6 @@ pub fn configure_with(provider: ImportsServiceProvider) -> ApplicationBuilder {
         .with_env("IMPORTS_ROUTES", "on")
         .with_env("APP_KEY", "base64:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=")
         .with_migrations(workbench_migrations())
-        .refresh_database()
 }
 
 pub fn configure() -> ApplicationBuilder {

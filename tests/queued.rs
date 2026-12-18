@@ -377,8 +377,27 @@ async fn a_cancelled_file_batch_can_be_resumed(app: Application) -> laravel::Res
     Ok(())
 }
 
-#[laravel::test(app = create)]
+/// MySQL commits the test's transaction (and drops its savepoints) at the first DDL statement, so
+/// there the test that drops a table runs on a database of its own, without one.
+fn create_for_ddl() -> Application {
+    let url = std::env::var("DATABASE_URL").unwrap_or_default();
+    if !url.starts_with("mysql") {
+        return create();
+    }
+    let (base, database) = url.rsplit_once('/').unwrap_or((url.as_str(), "testing"));
+    common::configure_without_refresh(common::provider())
+        .with_env("DATABASE_URL", format!("{base}/{database}_imports_undo_ddl"))
+        .with_env("QUEUE_CONNECTION", "database")
+        .with_env("IMPORTS_SYNC_THRESHOLD", "1")
+        .with_env("IMPORTS_COMMIT_CHUNK_SIZE", "2")
+        .create()
+}
+
+#[laravel::test(app = create_for_ddl)]
 async fn an_undo_whose_jobs_cannot_be_queued_fails_at_once(app: Application) -> laravel::Result<()> {
+    if std::env::var("DATABASE_URL").is_ok_and(|url| url.starts_with("mysql")) {
+        app.command("migrate:fresh --force").await.assert_successful();
+    }
     let (team, admin) = team("Acme").await?;
     let file = SpreadsheetFactory::csv(&["Asset tag", "Name"], &assets(3), &CsvOptions::default())?;
     let owner = imports().await?.for_owner(r(&team)).by(Some(r(&admin)));
